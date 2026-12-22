@@ -1121,6 +1121,8 @@
         }
         .btn-charts:hover { background: var(--ink-700); transform: translateY(-1px); }
         .chart-overlay .modal-content { max-width: 860px; }
+        /* Schließen-Knopf bleibt beim Scrollen sichtbar */
+        .chart-overlay .close-btn { position: sticky; top: 4px; float: right; right: auto; margin: -6px -6px 0 8px; z-index: 5; box-shadow: var(--shadow-sm); }
         .chart-card { margin: 0 0 34px; }
         .chart-card h3 { margin-top: 6px; }
         .chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 6px; font-size: 13px; color: var(--ink-700); font-weight: 600; }
@@ -1309,19 +1311,19 @@
                 <div class="input-group">
                     <label for="nutzung">Wohnung zurzeit</label>
                     <select id="nutzung" onchange="onNutzungChange()">
-                        <option value="abwesend" selected>Abwesend — Feuchteschutz</option>
-                        <option value="bewohnt">Bewohnt — Wohlfühltemperatur</option>
+                        <option value="abwesend" selected>Abwesend</option>
+                        <option value="bewohnt">Bewohnt</option>
                     </select>
                     <span class="hint">Abwesend: bewertet Taupunkt und Schimmelgrenze statt der Soll-Temperatur</span>
                 </div>
                 <div class="input-group" id="grpFeuchteEcke">
                     <label for="feuchteEcke">Kälteste Ecke <span style="opacity:.6">(Dämmung)</span></label>
                     <select id="feuchteEcke" onchange="onNutzungChange()">
-                        <option value="0.8">Gut gedämmt (Faktor 0,80)</option>
-                        <option value="0.7" selected>Mindestwert der Norm (0,70)</option>
-                        <option value="0.55">Ungedämmter Altbau (0,55)</option>
+                        <option value="0.8">Gut gedämmt (0,80)</option>
+                        <option value="0.7" selected>Vorsichtig (0,70)</option>
+                        <option value="0.55">Altbau (0,55)</option>
                     </select>
-                    <span class="hint">Wie warm die kälteste Wandecke noch bleibt. 0,70 rechnet vorsichtig.</span>
+                    <span class="hint">Wie warm die kälteste Wandecke noch bleibt. 0,70 ist der Mindestwert der Norm.</span>
                 </div>
                 <div class="input-group" id="grpFeuchteRH">
                     <label for="feuchteRH">Luftfeuchte innen <span style="opacity:.6">(%, optional)</span></label>
@@ -2960,7 +2962,7 @@
             const kvlRef = hasAnyKVL ? avgKesselVL : parseNum('scen_kvl');
             if (kvlRef > avgVL + 2 && avgVL > avgRL) {
                 const xMix = (avgVL - avgRL) / (kvlRef - avgRL);
-                html += `<div class="warning-box info"><span class="icon">→</span><span><strong>Mischer:</strong>
+                html += `<div class="warning-box info" style="margin-bottom:22px;"><span class="icon">→</span><span><strong>Mischer:</strong>
                     Bei ${de(kvlRef, 1)} °C Kessel-Vorlauf ${hasAnyKVL ? '(aus der Tabelle)' : '(aus dem Szenario-Feld)'} kommen rechnerisch etwa
                     <strong>${de(xMix * 100)} % vom Kessel</strong> und ${de(100 - xMix * 100)} % aus dem Rücklauf.
                     ${kesselVerlustOffen ? 'Ein Leitungsverlust wird hier nicht berechnet: Der Mischer mischt Rücklauf bei, durch den Kessel fließt deshalb nur ein Teil des Durchflusses.' : ''}</span></div>`;
@@ -4065,10 +4067,11 @@
             loadAll();
             // Einmalig: alte Szenario-Vorgaben (50 °C, Stufe 2,5) auf die echte Anlage umstellen
             try {
-                if (localStorage.getItem(DEFVER_KEY) !== '2') {
+                if (localStorage.getItem(DEFVER_KEY) !== '3') {
                     document.getElementById('scen_kvl').value = '35';
                     document.getElementById('scen_stufe').value = '1';
-                    localStorage.setItem(DEFVER_KEY, '2');
+                    saveAll();   // sofort sichern, sonst kommt beim nächsten Start der alte Wert zurück
+                    localStorage.setItem(DEFVER_KEY, '3');
                 }
             } catch(e) {}
             updateNutzungUI();
