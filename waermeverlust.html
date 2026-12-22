@@ -1954,11 +1954,17 @@
             });
             o.series.forEach(se => {
                 (se.lines || []).forEach(l => {
-                    g += `<line x1="${sx(l.x1)}" y1="${sy(l.y1)}" x2="${sx(l.x2)}" y2="${sy(l.y2)}" stroke="${l.color || se.color}" stroke-width="2.2" stroke-linecap="round"${l.dash ? ' stroke-dasharray="6 5"' : ''}/>`;
+                    g += `<line x1="${sx(l.x1)}" y1="${sy(l.y1)}" x2="${sx(l.x2)}" y2="${sy(l.y2)}" stroke="${l.color || se.color}" stroke-width="${l.thin ? 1.4 : 2.2}" stroke-linecap="round"${l.dash ? ' stroke-dasharray="6 5"' : ''}${l.thin ? ' opacity=".75"' : ''}/>`;
                 });
                 se.pts.forEach(pt => {
                     g += `<circle cx="${sx(pt.x)}" cy="${sy(pt.y)}" r="4.6" fill="${se.color}" stroke="#fff" stroke-width="1.6"><title>${pt.tip}</title></circle>`;
                 });
+                if (se.curve && se.curve.length > 1) {
+                    g += `<polyline fill="none" stroke="${se.color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${se.curve.map(c => sx(c.x).toFixed(1) + ',' + sy(c.y).toFixed(1)).join(' ')}"/>`;
+                    se.curve.forEach(c => {
+                        g += `<circle cx="${sx(c.x)}" cy="${sy(c.y)}" r="3.4" fill="#fff" stroke="${se.color}" stroke-width="2"><title>Median von ${c.n} Messungen · Außen ${String(+c.x.toFixed(1)).replace('.', ',')} °C · ${String(+c.y.toFixed(1)).replace('.', ',')} °C</title></circle>`;
+                    });
+                }
                 if (se.endLabel) g += `<text class="ch-lab" x="${se.endLabel.x}" y="${se.endLabel.y}" text-anchor="${se.endLabel.anchor || 'end'}" style="fill:var(--ink-900)">${se.endLabel.text}</text>`;
             });
             (o.marks || []).forEach(m => {
@@ -1996,22 +2002,46 @@
                 const allY = h1.flatMap(r => [r.vl, r.rl]).concat(rKV ? kv.map(r => r.kvl) : []);
                 const [ya, yb] = pad(Math.min(...allY), Math.max(...allY), 0.12);
                 const [xa2, xb2] = pad(xa, xb, 0.06);
-                const line = (rg, c) => rg ? [{ x1: xa, y1: rg.intercept + rg.slope * xa, x2: xb, y2: rg.intercept + rg.slope * xb, color: c }] : [];
+                // Median je 2-K-Klasse: zeigt den echten Verlauf, auch wenn er einen Knick hat
+                const med = a => { const q = a.slice().sort((p, r) => p - r), m = q.length >> 1; return q.length % 2 ? q[m] : (q[m - 1] + q[m]) / 2; };
+                const classCurve = (arr, key, x0, w = 2) => {
+                    const bins = {};
+                    arr.forEach(r => { const k = Math.floor((r.outT - x0) / w); (bins[k] = bins[k] || []).push(r); });
+                    const pts = Object.keys(bins).map(Number).sort((p, q) => p - q).filter(k => bins[k].length >= 2)
+                        .map(k => ({ x: med(bins[k].map(r => r.outT)), y: med(bins[k].map(r => r[key])), n: bins[k].length }));
+                    return (arr.length >= 10 && pts.length >= 4) ? pts : null;
+                };
+                const cVL = classCurve(h1, 'vl', xa), cRL = classCurve(h1, 'rl', xa), cKV = rKV ? classCurve(kv, 'kvl', xa) : null;
+                // Gerade: kräftig, wenn es keine Kurve gibt; sonst dünn gestrichelt als Durchschnitt
+                const line = (rg, c, hasCurve) => rg ? [{ x1: xa, y1: rg.intercept + rg.slope * xa, x2: xb, y2: rg.intercept + rg.slope * xb, color: c, thin: hasCurve, dash: hasCurve }] : [];
                 const ser = [
-                    { name: 'Rücklauf', color: C_RL, pts: h1.map(r => ({ x: r.outT, y: r.rl, tip: `Außen ${f(r.outT)} °C · Rücklauf ${f(r.rl)} °C` })), lines: line(rRL, C_RL) },
-                    { name: 'Vorlauf',  color: C_VL, pts: h1.map(r => ({ x: r.outT, y: r.vl, tip: `Außen ${f(r.outT)} °C · Vorlauf ${f(r.vl)} °C` })), lines: line(rVL, C_VL) }
+                    { name: 'Rücklauf', color: C_RL, pts: h1.map(r => ({ x: r.outT, y: r.rl, tip: `Außen ${f(r.outT)} °C · Rücklauf ${f(r.rl)} °C` })), lines: line(rRL, C_RL, !!cRL), curve: cRL },
+                    { name: 'Vorlauf',  color: C_VL, pts: h1.map(r => ({ x: r.outT, y: r.vl, tip: `Außen ${f(r.outT)} °C · Vorlauf ${f(r.vl)} °C` })), lines: line(rVL, C_VL, !!cVL), curve: cVL }
                 ];
                 const leg = [['Vorlauf', C_VL], ['Rücklauf', C_RL]];
-                if (rKV) { ser.push({ name: 'Kessel-Vorlauf', color: C_KVL, pts: kv.map(r => ({ x: r.outT, y: r.kvl, tip: `Außen ${f(r.outT)} °C · Kessel-VL ${f(r.kvl)} °C` })), lines: line(rKV, C_KVL) }); leg.push(['Kessel-Vorlauf', C_KVL]); }
+                if (rKV) { ser.push({ name: 'Kessel-Vorlauf', color: C_KVL, pts: kv.map(r => ({ x: r.outT, y: r.kvl, tip: `Außen ${f(r.outT)} °C · Kessel-VL ${f(r.kvl)} °C` })), lines: line(rKV, C_KVL, !!cKV), curve: cKV }); leg.push(['Kessel-Vorlauf', C_KVL]); }
+                if (cVL) leg.push(['Median je 2 °C (Linie mit Kreisen)', '#3b2e26'], ['Gerade (gestrichelt)', '#8a7a6e']);
+                // Drittel nach Außentemperatur: kalt / mittel / mild
+                const srt = h1.slice().sort((p, q) => p.outT - q.outT), tdr = Math.floor(srt.length / 3);
+                const zones = srt.length >= 9 ? [srt.slice(0, tdr), srt.slice(tdr, srt.length - tdr), srt.slice(srt.length - tdr)].map(z => ({
+                    out: z.reduce((a, r) => a + r.outT, 0) / z.length, vl: med(z.map(r => r.vl)), rl: med(z.map(r => r.rl)) })) : null;
+                const zDown = zones ? zones[0].vl - zones[1].vl : 0, zUp = zones ? zones[1].vl - zones[2].vl : 0;
+                const zShape = !zones ? 'unbekannt' : (zUp > 0.6 && zDown < zUp * 0.5) ? 'knick' : (zDown + zUp > 0.6 ? 'steigt' : 'flach');
                 html += legend(leg) + svgChart({ W, xDom: [xa2, xb2], yDom: [ya, yb], xLabel: 'Außentemperatur [°C]', yLabel: 'Wassertemperatur [°C]', series: ser, aria: 'Vorlauf und Rücklauf über der Außentemperatur' });
                 const at = (rg, t) => rg.intercept + rg.slope * t;
                 const inRange = t => t >= xa - 1 && t <= xb + 1;
                 const refs = [0, 10].filter(inRange).map(t => `bei ${t} °C außen ${f(at(rVL, t))} °C Vorlauf`).join(', ');
+                const zTxt = zones ? `Im Median liegt der Vorlauf bei den kältesten Tagen (Ø ${f(zones[0].out)} °C außen) bei ${f(zones[0].vl)} °C, bei mittleren (Ø ${f(zones[1].out)} °C) bei ${f(zones[1].vl)} °C und bei den mildesten (Ø ${f(zones[2].out)} °C) bei ${f(zones[2].vl)} °C.` : '';
+                const shapeTxt = zShape === 'knick'
+                    ? `Die Kurve ist <strong>keine Gerade</strong>: Sie ist bei kaltem und mittlerem Wetter fast flach und fällt erst bei mildem Wetter deutlich ab — dort fährt die Regelung Richtung Heizgrenze herunter. Die gestrichelte Gerade mittelt das alles und wirkt dadurch steiler (im Schnitt ${f(Math.abs(rVL.slope), 2)} K je Grad${refs ? ', ' + refs : ''}); für die Frage „was kommt bei Kälte im Kreis an“ ist der Median verlässlicher.`
+                    : zShape === 'steigt'
+                    ? `Der Vorlauf steigt, wenn es kälter wird: im Schnitt etwa ${f(Math.abs(rVL.slope), 2)} K je Grad weniger Außentemperatur${refs ? ' (' + refs + ')' : ''}.`
+                    : `Der Vorlauf bleibt über den ganzen Bereich fast gleich${zones ? '' : ` (Steigung ${f(rVL.slope, 2)} K je Grad)`} — die Regelung reagiert kaum aufs Wetter.`;
                 html += `<div class="chart-expl">
-                    <p><strong>Was du siehst:</strong> Jeder Punkt ist eine Zeile deiner Messreihe (${h1.length} Stück): Vorlauf (orange) und Rücklauf (blau) über der Außentemperatur. Die Linien sind Ausgleichsgeraden. Zusammen sind sie die <strong>Ist-Heizkurve</strong> deines Fußbodenkreises — also das, was tatsächlich im Kreis ankommt. Die Soll-Heizkurve dagegen stellst du am Kessel ein.</p>
-                    <p><strong>So liest du es:</strong> ${rVL.slope < -0.02 ? `Der Vorlauf steigt, wenn es kälter wird: etwa ${f(Math.abs(rVL.slope), 2)} K je Grad weniger Außentemperatur${refs ? ' (' + refs + ')' : ''}.` : `Der Vorlauf bleibt fast gleich, egal wie kalt es ist (Steigung ${f(rVL.slope, 2)} K je Grad).`}
-                    ${Math.abs(rRL.slope) < 0.05 ? 'Der Rücklauf bleibt fast gleich — die größere Spreizung bei Kälte entsteht fast nur durch den höheren Vorlauf.' : `Der Rücklauf ändert sich um ${f(rRL.slope, 2)} K je Grad Außentemperatur.`}
-                    Der Abstand der beiden Linien ist die Spreizung — daraus wird später die Heizleistung gerechnet. Streuen die Punkte stark um die Linie (VL: R² ${f(rVL.r2, 2)}), war das Wetter in dieser Zeit wechselhaft oder die Anlage nicht im Gleichgewicht.</p>
+                    <p><strong>Was du siehst:</strong> Jeder Punkt ist eine Zeile deiner Messreihe (${h1.length} Stück): Vorlauf (orange) und Rücklauf (blau) über der Außentemperatur. ${cVL ? 'Die kräftige Linie mit den Kreisen ist der <strong>Median je 2-°C-Klasse</strong> — sie zeigt den tatsächlichen Verlauf, auch wenn er einen Knick hat. Die dünne gestrichelte Linie ist die Ausgleichsgerade, also nur der grobe Durchschnitt.' : 'Die Linien sind Ausgleichsgeraden.'} Zusammen ergibt das die <strong>Ist-Heizkurve</strong> deines Fußbodenkreises — also das, was tatsächlich im Kreis ankommt. Die Soll-Heizkurve dagegen stellst du am Kessel ein.</p>
+                    <p><strong>So liest du es:</strong> ${zTxt} ${shapeTxt}
+                    ${Math.abs(rRL.slope) < 0.05 ? 'Der Rücklauf bleibt fast gleich — die größere Spreizung bei Kälte entsteht fast nur durch den höheren Vorlauf.' : `Der Rücklauf ändert sich im Schnitt um ${f(rRL.slope, 2)} K je Grad Außentemperatur.`}
+                    Der Abstand der beiden Linien ist die Spreizung — daraus wird später die Heizleistung gerechnet. Streuen die Punkte stark um die Linie (Gerade VL: R² ${f(rVL.r2, 2)}), war das Wetter in dieser Zeit wechselhaft oder die Anlage nicht im Gleichgewicht.</p>
                     ${rKV ? `<p><strong>Kessel-Vorlauf:</strong> Der Abstand zwischen Kessel-Vorlauf (grün) und Vorlauf (orange) zeigt, wie stark der Mischer das Wasser herunterkühlt.</p>` : ''}
                     ${mixTxt ? `<p><strong>Mischer:</strong> ${mixTxt}</p>` : ''}
                 </div>`;
