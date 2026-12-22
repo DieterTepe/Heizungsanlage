@@ -1899,6 +1899,7 @@
 
         // ===== Diagramm-Overlay =====
         let chartData = null;
+        let lastImportMeta = null;   // {daily, minDT} des letzten CSV-Imports (für Hinweise im Diagramm-Overlay)
 
         function openCharts() {
             if (!chartData) return;
@@ -2059,7 +2060,10 @@
                 const dTn = cd.sollInnen - cd.normAussen;
                 const xa = Math.min(...xs), xb = Math.max(...xs);
                 const xEnd = Math.max(dTn, xb) + 1;
-                const yAt = x => rg.intercept + rg.slope * x;
+                // Hat die Auswertung die Gerade benutzt? Wenn nicht (zu starke Streuung), zeigt das Bild genau den Wert der Auswertung
+                const useReg = cd.useReg !== false;
+                const uaShown = useReg ? rg.slope : cd.ua;
+                const yAt = useReg ? (x => rg.intercept + rg.slope * x) : (x => uaShown * x);
                 const yTop = Math.max(...ys, yAt(xEnd));
                 const lines = [{ x1: xa, y1: yAt(xa), x2: xb, y2: yAt(xb), color: C_INK }];
                 if (dTn > xb) lines.push({ x1: xb, y1: yAt(xb), x2: dTn, y2: yAt(dTn), color: C_INK, dash: true });
@@ -2067,11 +2071,27 @@
                 html += svgChart({ W, xDom: [0, xEnd], yDom: [Math.min(0, ...ys) - 0.04 * yTop, yTop * 1.1], xLabel: `Temperaturunterschied innen − außen [K]`, yLabel: 'Heizleistung [W]',
                     series: [{ name: 'Messung', color: C_RL, pts: h2.map(r => ({ x: r.deltaT_raum, y: r.kw * 1000, tip: `ΔT ${f(r.deltaT_raum)} K · ${f(r.kw * 1000, 0)} W` })), lines }],
                     marks, aria: 'Heizleistung über dem Temperaturunterschied innen minus außen' });
-                const okFit = rg.slope > 0;
-                html += `<div class="chart-expl">
+                const okFit = uaShown > 0;
+                const spanK = xb - xa;
+                const meta = cd.meta;
+                let body2;
+                if (useReg) {
+                    body2 = `
                     <p><strong>Was du siehst:</strong> Jeder Punkt ist eine Zeile: Heizleistung (Durchfluss × Spreizung × 1,16) über dem Temperaturunterschied zwischen innen und außen. Die dunkle Gerade ist die Ausgleichsgerade. Ihre <strong>Steigung ist der UA-Wert</strong>: ${f(rg.slope, 0)} W/K${isFinite(rg.se) && rg.slope > 0 ? ` (R² ${f(rg.r2, 2)}, Unsicherheit etwa ±${f(2 * rg.se / rg.slope * 100, 0)} %)` : ''}. Das heißt: Pro Grad Unterschied braucht das Haus rund ${f(rg.slope, 0)} W.</p>
                     <p><strong>So liest du es:</strong> Je kälter es draußen ist, desto mehr Leistung braucht das Haus — ungefähr proportional. Liegen die Punkte eng an der Linie, ist die Messung stimmig. Streuen sie stark, war die Messung nicht im Gleichgewicht oder der Zeitraum zu kurz.</p>
-                    ${okFit && dTn > xb ? `<p><strong>Normheizlast:</strong> Verlängert man die Gerade (gestrichelt) bis zum Norm-Temperaturunterschied von ${f(dTn, 0)} K (${f(cd.sollInnen, 0)} °C innen bei ${f(cd.normAussen, 0)} °C außen), landet man bei etwa ${f(Math.max(0, yAt(dTn)) / 1000, 1)} kW. Der Wert in der Auswertung rechnet ohne Achsabschnitt (UA × ΔT) und kann leicht abweichen.</p>` : ''}
+                    ${okFit && dTn > xb ? `<p><strong>Normheizlast:</strong> Verlängert man die Gerade (gestrichelt) bis zum Norm-Temperaturunterschied von ${f(dTn, 0)} K (${f(cd.sollInnen, 0)} °C innen bei ${f(cd.normAussen, 0)} °C außen), landet man bei etwa ${f(Math.max(0, yAt(dTn)) / 1000, 1)} kW. Der Wert in der Auswertung rechnet ohne Achsabschnitt (UA × ΔT) und kann leicht abweichen.</p>` : ''}`;
+                } else {
+                    const why = [];
+                    if (spanK < 5) why.push(`der Temperaturunterschied deckt nur ${f(spanK, 1)} K ab (nötig sind mindestens 5 K)`);
+                    if (cd.r2 != null && cd.r2 < 0.25) why.push(`die Punkte streuen sehr stark um eine Linie (R² ${f(cd.r2, 2)}, nötig sind mindestens 0,25)`);
+                    if (!why.length) why.push('die Gerade wäre nicht ansteigend');
+                    body2 = `
+                    <p><strong>Was du siehst:</strong> Jeder Punkt ist eine Zeile: Heizleistung (Durchfluss × Spreizung × 1,16) über dem Temperaturunterschied zwischen innen und außen. Die dunkle Linie ist der <strong>UA-Wert deiner Auswertung: ${f(uaShown, 0)} W/K</strong> — gezeichnet als Ursprungsgerade (Leistung = UA × Temperaturunterschied).</p>
+                    <p><strong>Warum keine Ausgleichsgerade:</strong> ${why.join(' und ')}. Das ist bei Einzelstunden normal: Der Fußboden ist träge, die Spreizung folgt dem Wetter stündlich kaum. Eine Gerade durch so eine Wolke wäre zu flach und würde die Heizlast zu klein schätzen. Deshalb nimmt die Auswertung hier das Mittel der Einzelwerte.</p>
+                    ${meta && !meta.daily ? `<p><strong>Tipp:</strong> Stelle beim Import <em>Auswertung</em> auf „Tagesmittel“ (oder „Automatisch“ bei 5 und mehr Tagen). Tagesmittel glätten das Rauschen, und die Gerade wird meist belastbar${meta.minDT > 0 ? `. Außerdem schneidet „Min. Spreizung ≥ ${f(meta.minDT, 1)} K“ die unteren Punkte ab (die flache Unterkante der Punktwolke) und verfälscht jede Gerade — für die Gerade besser auf „keine“` : ''}.</p>` : ''}
+                    ${okFit && dTn > xb ? `<p><strong>Normheizlast:</strong> Bis zum Norm-Temperaturunterschied von ${f(dTn, 0)} K (${f(cd.sollInnen, 0)} °C innen bei ${f(cd.normAussen, 0)} °C außen) landet die Linie bei etwa ${f(Math.max(0, yAt(dTn)) / 1000, 1)} kW — das ist derselbe Wert wie in der Auswertung.</p>` : ''}`;
+                }
+                html += `<div class="chart-expl">${body2}
                     ${cd.flowEstimated ? `<p><strong>Achtung:</strong> Die Höhe der Punkte hängt direkt am geschätzten Durchfluss (Ø ${f(cd.avgFlow, 0)} l/h). Die Form und die Streuung nicht — sie sind auch mit geschätztem Durchfluss aussagekräftig.</p>` : ''}
                 </div>`;
             }
@@ -2465,6 +2485,7 @@
                     uaRelErr = (2 * uaReg.se / uaReg.slope) * 100;
                 }
                 avgUAraw = useReg ? uaReg.slope : uaMean;
+                if (chartData) { chartData.useReg = useReg; chartData.ua = avgUAraw; chartData.r2 = uaRegTry ? uaRegTry.r2 : null; chartData.meta = lastImportMeta; }
                 const flowRows = hoursWithUA.reduce((s, h) => s + h.flow, 0) / hoursWithUA.length;
                 kRatio = avgUAraw / flowRows;
             }
@@ -3414,6 +3435,7 @@
                 // Diversitäts-Auswahl mit Nutzerpräferenzen
                 const selected = selectRepresentativePoints(filtered, totalN, useDaily ? 0 : maxPerDay);
                 const N = selected.length;
+                lastImportMeta = { daily: useDaily, minDT: useDaily ? 0 : (minDT > 0 ? minDT : 0) };
 
                 // Tabelle auf N Zeilen erweitern
                 numRows = Math.max(8, N);
