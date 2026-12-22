@@ -978,6 +978,163 @@
             .result-grid { grid-template-columns: 1fr; }
             .result-value { font-size: 24px; }
         }
+
+        /* ---- CSV-Import ---- */
+        .csv-import-box {
+            background: var(--bg-tint);
+            border: 1.5px dashed var(--border-strong);
+            border-radius: var(--r-md);
+            padding: 20px 20px 16px;
+            margin-bottom: 20px;
+        }
+        .csv-import-box h4 {
+            font-family: var(--font-display);
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--teal-dark);
+            margin: 0 0 5px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .csv-import-box > p {
+            font-size: 13px;
+            color: var(--ink-500);
+            margin: 0 0 14px;
+            line-height: 1.6;
+        }
+        .csv-pickers {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+        .csv-picker-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn-csv-picker {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 14px;
+            border: 1.5px solid var(--border-strong);
+            border-radius: var(--r-sm);
+            font-family: var(--font-body);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            background: var(--bg-card);
+            color: var(--ink-700);
+            transition: background .2s, border-color .2s;
+            min-width: 215px;
+            text-align: left;
+        }
+        .btn-csv-picker:hover { background: var(--bg-tint); border-color: var(--teal); }
+        .btn-csv-picker.ok { border-color: var(--forest); background: var(--forest-light); color: var(--forest); }
+        .csv-picker-status {
+            font-size: 11.5px;
+            color: var(--ink-400);
+            font-family: var(--font-mono);
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .csv-picker-status.ok { color: var(--forest); }
+        .csv-settings {
+            display: flex;
+            gap: 14px 20px;
+            margin-top: 13px;
+            flex-wrap: wrap;
+            align-items: center;
+            padding: 11px 14px;
+            background: var(--bg-card);
+            border-radius: var(--r-sm);
+            border: 1px solid var(--border);
+        }
+        .csv-settings-label {
+            width: 100%;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--ink-400);
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            margin-bottom: -4px;
+        }
+        .csv-settings-label:not(:first-child) {
+            margin-top: 4px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+        }
+        .csv-setting-group {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 13px;
+            color: var(--ink-500);
+            font-weight: 500;
+        }
+        .csv-setting-group select {
+            padding: 4px 8px;
+            border-radius: var(--r-sm);
+            border: 1.5px solid var(--border-strong);
+            background: var(--bg-card);
+            font-size: 13px;
+            font-family: var(--font-body);
+            color: var(--ink-700);
+            cursor: pointer;
+        }
+        .csv-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .btn-csv-import {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 9px 18px;
+            border: none;
+            border-radius: var(--r-sm);
+            font-family: var(--font-body);
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            background: var(--teal);
+            color: #fff;
+            transition: background .2s, opacity .2s;
+        }
+        .btn-csv-import:disabled { opacity: .38; cursor: not-allowed; }
+        .btn-csv-import:not(:disabled):hover { background: var(--teal-dark); }
+        .btn-csv-clear {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border: 1.5px solid var(--border-strong);
+            border-radius: var(--r-sm);
+            font-family: var(--font-body);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            background: transparent;
+            color: var(--ink-500);
+            transition: background .2s;
+        }
+        .btn-csv-clear:hover { background: var(--border); }
+        .csv-log {
+            margin-top: 11px;
+            font-size: 12px;
+            color: var(--ink-500);
+            font-family: var(--font-mono);
+            line-height: 1.6;
+            min-height: 0;
+        }
+        .csv-log.ok { color: var(--forest); }
+        .csv-log.err { color: var(--rose); }
     </style>
 </head>
 <body>
@@ -1096,6 +1253,122 @@
                 Die <strong style="color: var(--violet)">Mischer-Stufe</strong> ist ebenfalls optional — wenn ausgefüllt (zusammen mit Kessel-VL), wird die Mischer-Skala empirisch kalibriert für präzisere Szenarien.
                 Komma oder Punkt als Dezimaltrenner.
             </p>
+
+            <!-- CSV-Import -->
+            <div class="csv-import-box" id="csvImportBox">
+                <h4>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    CSV-Import · SONOFF-Sensoren
+                </h4>
+                <p>Wähle für jeden Sensor die zugehörige CSV-Datei aus — der Dateiname ist egal. Wenn alle vier ausgewählt sind, auf <strong>Übernehmen</strong> drücken. Durchfluss, Kessel-Temperaturen und Mischer-Stufe trägst du danach selbst ein.</p>
+                <div class="csv-pickers">
+                    <div class="csv-picker-row">
+                        <button class="btn-csv-picker" id="pickerBtn_outT" onclick="triggerFilePicker('outT')">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+                            Draußen · Außentemperatur
+                        </button>
+                        <span class="csv-picker-status" id="pickerStatus_outT">—</span>
+                        <input type="file" id="csvFile_outT" accept=".csv" style="display:none" onchange="handleSingleFile('outT',this)">
+                    </div>
+                    <div class="csv-picker-row">
+                        <button class="btn-csv-picker" id="pickerBtn_vl" onclick="triggerFilePicker('vl')">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+                            Vorlauf · Verteiler
+                        </button>
+                        <span class="csv-picker-status" id="pickerStatus_vl">—</span>
+                        <input type="file" id="csvFile_vl" accept=".csv" style="display:none" onchange="handleSingleFile('vl',this)">
+                    </div>
+                    <div class="csv-picker-row">
+                        <button class="btn-csv-picker" id="pickerBtn_rl" onclick="triggerFilePicker('rl')">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+                            Rücklauf · Verteiler
+                        </button>
+                        <span class="csv-picker-status" id="pickerStatus_rl">—</span>
+                        <input type="file" id="csvFile_rl" accept=".csv" style="display:none" onchange="handleSingleFile('rl',this)">
+                    </div>
+                    <div class="csv-picker-row">
+                        <button class="btn-csv-picker" id="pickerBtn_inT" onclick="triggerFilePicker('inT')">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+                            Innenraum · Raumtemperatur
+                        </button>
+                        <span class="csv-picker-status" id="pickerStatus_inT">—</span>
+                        <input type="file" id="csvFile_inT" accept=".csv" style="display:none" onchange="handleSingleFile('inT',this)">
+                    </div>
+                </div>
+                <div class="csv-settings">
+                    <div class="csv-settings-label">Auswahl-Filter</div>
+                    <div class="csv-setting-group">
+                        <label for="csvMaxPerDay">Pro Tag max.</label>
+                        <select id="csvMaxPerDay">
+                            <option value="1">1 Messung</option>
+                            <option value="2">2 Messungen</option>
+                            <option value="3" selected>3 Messungen</option>
+                            <option value="0">unbegrenzt</option>
+                        </select>
+                    </div>
+                    <div class="csv-setting-group">
+                        <label for="csvTotalPoints">Gesamt</label>
+                        <select id="csvTotalPoints">
+                            <option value="20" selected>20 Punkte</option>
+                            <option value="50">50 Punkte</option>
+                            <option value="100">100 Punkte</option>
+                            <option value="0">Alle</option>
+                        </select>
+                    </div>
+                    <div class="csv-setting-group">
+                        <label for="csvMinDT">Min. Spreizung</label>
+                        <select id="csvMinDT">
+                            <option value="0">keine</option>
+                            <option value="0.5">0,5 K</option>
+                            <option value="1.0" selected>1,0 K</option>
+                            <option value="1.5">1,5 K</option>
+                        </select>
+                    </div>
+
+                    <div class="csv-settings-label">Vorbelegung Tabelle</div>
+                    <div class="csv-setting-group">
+                        <label for="csvPresetStufe">Mischer-Stufe</label>
+                        <select id="csvPresetStufe">
+                            <option value="1" selected>1</option>
+                            <option value="1.5">1,5</option>
+                            <option value="2">2</option>
+                            <option value="2.5">2,5</option>
+                            <option value="3">3</option>
+                            <option value="3.5">3,5</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                            <option value="6">6</option>
+                            <option value="7">7</option>
+                            <option value="8">8</option>
+                            <option value="9">9</option>
+                            <option value="10">10</option>
+                        </select>
+                    </div>
+                    <div class="csv-setting-group">
+                        <label for="csvPresetFlow">Durchfluss</label>
+                        <select id="csvPresetFlow">
+                            <option value="120" selected>120 l/h</option>
+                            <option value="150">150 l/h</option>
+                            <option value="180">180 l/h</option>
+                            <option value="200">200 l/h</option>
+                            <option value="250">250 l/h</option>
+                            <option value="300">300 l/h</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="csv-actions">
+                    <button class="btn-csv-import" id="csvImportBtn" disabled onclick="importCSVData()">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 17 12 21 16 17"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"/></svg>
+                        Übernehmen
+                    </button>
+                    <button class="btn-csv-clear" onclick="clearCSVFiles()">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        Auswahl löschen
+                    </button>
+                </div>
+                <div id="csvLog" class="csv-log"></div>
+            </div>
+
             <div class="table-wrap">
                 <div class="table-scroll">
                     <table>
@@ -1423,7 +1696,7 @@
     <script>
         const STORAGE_KEY = 'waermeverlust_v2_data';
         const C_WATER = 1.16;
-        const NUM_HOURS = 8;
+        let numRows = 8;
 
         const DEFAULT_HOUR_1 = {
             outT: '10.0', inT: '22.0', vl: '30.0', rl: '28.0', kvl: '30.1', krl: '27.9', flow: '450', stufe: '2.5'
@@ -1531,7 +1804,7 @@
         function buildTable() {
             const tbody = document.getElementById('hourlyData');
             const rows = [];
-            for (let i = 1; i <= NUM_HOURS; i++) {
+            for (let i = 1; i <= numRows; i++) {
                 const d = (i === 1) ? DEFAULT_HOUR_1 : {outT: '', inT: '', vl: '', rl: '', kvl: '', krl: '', flow: '', stufe: ''};
                 rows.push(`
                     <tr>
@@ -1557,7 +1830,7 @@
                 'sqm', 'sollinnen', 'normaussen', 'hgt',
                 'scen_innen', 'scen_aussen', 'scen_kvl', 'scen_stufe', 'scen_flow'
             ];
-            for (let i = 1; i <= NUM_HOURS; i++) {
+            for (let i = 1; i <= numRows; i++) {
                 ids.push(`outT_${i}`, `inT_${i}`, `vl_${i}`, `rl_${i}`, `kvl_${i}`, `krl_${i}`, `flow_${i}`, `stufe_${i}`);
             }
             return ids;
@@ -1610,6 +1883,7 @@
         function resetAll() {
             if (!confirm('Wirklich alle Eingaben zurücksetzen?')) return;
             localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem('waermeverlust_numrows');
             location.reload();
         }
 
@@ -1661,7 +1935,7 @@
             const hoursWithUA = [];
             const logLines = [];
 
-            for (let i = 1; i <= NUM_HOURS; i++) {
+            for (let i = 1; i <= numRows; i++) {
                 const outT  = parseNum(`outT_${i}`);
                 const inT   = parseNum(`inT_${i}`);
                 const vl    = parseNum(`vl_${i}`);
@@ -2329,7 +2603,293 @@
             out.innerHTML = html;
         }
 
+        // ============================================================
+        // CSV-IMPORT · SONOFF-Sensoren
+        // ============================================================
+
+        // Zustand der ausgewählten CSV-Dateien
+        let csvFiles = { outT: null, vl: null, rl: null, inT: null };
+
+        const CSV_SENSOR_LABELS = {
+            outT: 'Draußen · Außentemperatur',
+            vl:   'Vorlauf · Verteiler',
+            rl:   'Rücklauf · Verteiler',
+            inT:  'Innenraum · Raumtemperatur',
+        };
+
+        // Öffnet den Datei-Dialog für einen bestimmten Sensor-Key
+        function triggerFilePicker(key) {
+            const input = document.getElementById('csvFile_' + key);
+            if (input) input.click();
+        }
+
+        // Wird aufgerufen wenn der Nutzer eine Datei für einen Sensor ausgewählt hat
+        function handleSingleFile(key, input) {
+            const file = input.files && input.files[0];
+            if (!file) return;
+            csvFiles[key] = file;
+            updatePickerStatus();
+        }
+
+        function updatePickerStatus() {
+            const keys = ['outT', 'vl', 'rl', 'inT'];
+            for (const key of keys) {
+                const btn = document.getElementById('pickerBtn_' + key);
+                const status = document.getElementById('pickerStatus_' + key);
+                if (!btn || !status) continue;
+                if (csvFiles[key]) {
+                    const name = csvFiles[key].name;
+                    const short = name.length > 32 ? name.substring(0, 30) + '…' : name;
+                    btn.classList.add('ok');
+                    status.textContent = '✓ ' + short;
+                    status.className = 'csv-picker-status ok';
+                } else {
+                    btn.classList.remove('ok');
+                    status.textContent = '—';
+                    status.className = 'csv-picker-status';
+                }
+            }
+            const allFound = keys.every(k => csvFiles[k] !== null);
+            const importBtn = document.getElementById('csvImportBtn');
+            if (importBtn) importBtn.disabled = !allFound;
+        }
+
+        function clearCSVFiles() {
+            csvFiles = { outT: null, vl: null, rl: null, inT: null };
+            // Datei-Inputs zurücksetzen
+            for (const key of ['outT', 'vl', 'rl', 'inT']) {
+                const input = document.getElementById('csvFile_' + key);
+                if (input) input.value = '';
+            }
+            updatePickerStatus();
+            const log = document.getElementById('csvLog');
+            if (log) { log.className = 'csv-log'; log.textContent = ''; }
+        }
+
+        // Parst eine SONOFF-CSV-Datei.
+        // Rückgabe: Map{ 'YYYY.MM.DD|H:MM' => number | null }
+        // null = fehlend ('--'), undefined = Zeitstempel nicht vorhanden
+        function parseCSVData(text) {
+            const result = new Map();
+            const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim().split('\n');
+            for (let i = 1; i < lines.length; i++) {
+                const parts = lines[i].split(',');
+                if (parts.length < 3) continue;
+                const dateStr = parts[0].trim();
+                const timeStr = parts[1].trim();
+                // Temperatur-String bereinigen (Em-Dash, Strich usw.)
+                const tempStr = parts[2].trim()
+                    .replace(/[\u2013\u2014\u2015]/g, '--')  // verschiedene Striche → '--'
+                    .replace(/^-{1}$/, '--');                  // einzelner Strich → '--'
+                if (!dateStr || !timeStr) continue;
+                const key = dateStr + '|' + timeStr;
+                if (tempStr === '--' || tempStr === '') {
+                    result.set(key, null);    // Lücke
+                } else {
+                    const val = parseFloat(tempStr);
+                    if (!isNaN(val)) result.set(key, val);
+                }
+            }
+            return result;
+        }
+
+        // Wählt repräsentative Punkte mit Diversitäts-Algorithmus.
+        // maxPerDay = 0 → unbegrenzt; totalN = 0 → alle.
+        // Ziel: ähnliche aufeinanderfolgende Messungen vermeiden, maximale Vielfalt.
+        function selectRepresentativePoints(allPoints, totalN, maxPerDay) {
+            if (allPoints.length === 0) return [];
+
+            let points = [...allPoints];
+
+            // --- Schritt 1: Pro-Tag-Limit ---
+            if (maxPerDay && maxPerDay > 0) {
+                const byDay = new Map();
+                for (const p of points) {
+                    const day = p.key.split('|')[0];  // 'YYYY.MM.DD'
+                    if (!byDay.has(day)) byDay.set(day, []);
+                    byDay.get(day).push(p);
+                }
+                points = [];
+                for (const dayPts of byDay.values()) {
+                    if (dayPts.length <= maxPerDay) {
+                        points.push(...dayPts);
+                    } else {
+                        // Gleichmäßig über den Außentemperatur-Bereich des Tages verteilen
+                        dayPts.sort((a, b) => a.outT - b.outT);
+                        if (maxPerDay === 1) {
+                            // Kältester Punkt des Tages (relevantester für Heizung)
+                            points.push(dayPts[0]);
+                        } else {
+                            for (let i = 0; i < maxPerDay; i++) {
+                                const idx = Math.round(i * (dayPts.length - 1) / (maxPerDay - 1));
+                                points.push(dayPts[Math.min(idx, dayPts.length - 1)]);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Nach outT sortieren (kälteste zuerst)
+            points.sort((a, b) => a.outT - b.outT);
+
+            // "Alle" oder weniger Punkte als gewünscht → alle zurückgeben
+            if (totalN === 0 || totalN >= points.length) return points;
+
+            // --- Schritt 2: Diversitäts-Auswahl ---
+            // Pool in N Buckets aufteilen; aus jedem Bucket den diversesten Punkt wählen.
+            // "Diversest" = maximaler Mindestabstand zu allen bereits gewählten Punkten.
+            // Das verhindert, dass ähnliche aufeinanderfolgende Messungen gewählt werden.
+            const selected = [];
+            const bucketSize = points.length / totalN;
+
+            for (let i = 0; i < totalN; i++) {
+                const start = Math.floor(i * bucketSize);
+                const end   = Math.min(Math.floor((i + 1) * bucketSize), points.length);
+                if (start >= end) continue;
+                const bucket = points.slice(start, end);
+
+                if (selected.length === 0) {
+                    // Erster Punkt: mittlerer Eintrag des ersten Buckets
+                    selected.push(bucket[Math.floor(bucket.length / 2)]);
+                } else {
+                    // Wähle den Punkt mit dem größten Mindestabstand zu allen bereits gewählten
+                    let best = bucket[0];
+                    let bestScore = -Infinity;
+                    for (const p of bucket) {
+                        // Mindestabstand zu jedem bereits gewählten Punkt
+                        let minDist = Infinity;
+                        for (const s of selected) {
+                            const d = Math.abs(p.outT - s.outT)      // Außentemp. ist der Haupt-Treiber
+                                    + Math.abs(p.vl  - s.vl)  * 0.4  // Vorlauf
+                                    + Math.abs(p.inT - s.inT) * 0.2; // Innen
+                            if (d < minDist) minDist = d;
+                        }
+                        if (minDist > bestScore) { bestScore = minDist; best = p; }
+                    }
+                    selected.push(best);
+                }
+            }
+
+            // Für Anzeige nach outT sortieren
+            selected.sort((a, b) => a.outT - b.outT);
+            return selected;
+        }
+
+        async function importCSVData() {
+            const log = document.getElementById('csvLog');
+            const btn = document.getElementById('csvImportBtn');
+            log.className = 'csv-log';
+            log.textContent = 'Verarbeite Dateien…';
+            if (btn) btn.disabled = true;
+
+            // Einstellungen lesen
+            const maxPerDayEl    = document.getElementById('csvMaxPerDay');
+            const totalPointsEl  = document.getElementById('csvTotalPoints');
+            const minDTEl        = document.getElementById('csvMinDT');
+            const maxPerDay  = maxPerDayEl  ? parseInt(maxPerDayEl.value,  10) : 3;
+            const totalN     = totalPointsEl ? parseInt(totalPointsEl.value, 10) : 20;
+            const minDT      = minDTEl      ? parseFloat(minDTEl.value) : 1.0;
+
+            try {
+                // Alle 4 Dateien einlesen und parsen
+                const maps = {};
+                for (const key of ['outT', 'vl', 'rl', 'inT']) {
+                    const text = await csvFiles[key].text();
+                    maps[key] = parseCSVData(text);
+                }
+
+                // Gemeinsame Zeitstempel finden, bei denen alle 4 Sensoren gültige Werte haben
+                let totalStamps = 0, validCount = 0;
+                const validPoints = [];
+
+                for (const [key, outT] of maps.outT.entries()) {
+                    totalStamps++;
+                    if (outT === null || outT === undefined) continue;
+                    const vl  = maps.vl.get(key);
+                    const rl  = maps.rl.get(key);
+                    const inT = maps.inT.get(key);
+                    if (vl  === null || vl  === undefined) continue;
+                    if (rl  === null || rl  === undefined) continue;
+                    if (inT === null || inT === undefined) continue;
+                    validCount++;
+                    validPoints.push({ key, outT, vl, rl, inT });
+                }
+
+                if (validPoints.length === 0) {
+                    log.className = 'csv-log err';
+                    log.textContent = '✗ Keine gemeinsamen gültigen Zeitstempel gefunden. Bitte Dateien prüfen.';
+                    if (btn) btn.disabled = false;
+                    return;
+                }
+
+                // Heizrelevante Messpunkte bevorzugen (Außen < 16 °C) + Min. Spreizung filtern
+                let filtered = validPoints.filter(p => p.outT < 16 && (minDT <= 0 || (p.vl - p.rl) >= minDT));
+                let filterNote = `Außen < 16 °C${minDT > 0 ? ', Spreizung ≥ ' + minDT.toFixed(1) + ' K' : ''}`;
+                if (filtered.length < 10) {
+                    filtered = validPoints.filter(p => p.outT < 20 && (minDT <= 0 || (p.vl - p.rl) >= minDT));
+                    filterNote = `Außen < 20 °C${minDT > 0 ? ', Spreizung ≥ ' + minDT.toFixed(1) + ' K' : ''}`;
+                }
+                if (filtered.length < 5) {
+                    filtered = minDT > 0 ? validPoints.filter(p => (p.vl - p.rl) >= minDT) : validPoints;
+                    filterNote = minDT > 0 ? `alle Temps, Spreizung ≥ ${minDT.toFixed(1)} K` : 'alle Temperaturen';
+                }
+                if (filtered.length < 5) {
+                    filtered = validPoints;
+                    filterNote = 'alle Datenpunkte';
+                }
+
+                // Diversitäts-Auswahl mit Nutzerpräferenzen
+                const selected = selectRepresentativePoints(filtered, totalN, maxPerDay);
+                const N = selected.length;
+
+                // Tabelle auf N Zeilen erweitern
+                numRows = Math.max(8, N);
+                try { localStorage.setItem('waermeverlust_numrows', numRows); } catch(e) {}
+                buildTable();
+
+                // Vorbelegung lesen
+                const presetStufe = document.getElementById('csvPresetStufe')?.value || '1';
+                const presetFlow  = document.getElementById('csvPresetFlow')?.value  || '120';
+
+                // Werte eintragen — outT, inT, vl, rl aus CSV; flow + stufe aus Vorbelegung
+                selected.forEach((p, idx) => {
+                    const row = idx + 1;
+                    const setNum = (id, val) => { const el=document.getElementById(id); if(el) el.value=val.toFixed(1); };
+                    const setStr = (id, val) => { const el=document.getElementById(id); if(el) el.value=val; };
+                    setNum(`outT_${row}`, p.outT);
+                    setNum(`inT_${row}`,  p.inT);
+                    setNum(`vl_${row}`,   p.vl);
+                    setNum(`rl_${row}`,   p.rl);
+                    setStr(`flow_${row}`,  presetFlow);
+                    setStr(`stufe_${row}`, presetStufe);
+                    // kvl, krl → leer (manuelle Eingabe)
+                });
+
+                // Speichern & Auto-Save-Listener neu anhängen
+                saveAll();
+                attachAutoSave();
+
+                const tMin = selected[0].outT.toFixed(1);
+                const tMax = selected[N-1].outT.toFixed(1);
+                const perDayTxt = maxPerDay === 0 ? 'unbegrenzt' : `max. ${maxPerDay}/Tag`;
+                log.className = 'csv-log ok';
+                log.textContent = `✓ ${N} Messpunkte importiert · Filter: ${filterNote} · ${perDayTxt} · ${validCount} gültige aus ${totalStamps} Zeitstempeln · Außen ${tMin}…${tMax} °C · Vorbelegung: Mischer ${presetStufe}, Durchfluss ${presetFlow} l/h · Kessel-VL/RL bitte manuell eintragen.`;
+
+            } catch (err) {
+                log.className = 'csv-log err';
+                log.textContent = '✗ Fehler beim Import: ' + err.message;
+                console.error('CSV import error:', err);
+            }
+
+            if (btn) btn.disabled = false;
+        }
+
         window.addEventListener('DOMContentLoaded', () => {
+            // numRows aus vorherigem CSV-Import wiederherstellen
+            try {
+                const saved = parseInt(localStorage.getItem('waermeverlust_numrows') || '8', 10);
+                if (saved > 8 && saved <= 200) numRows = saved;
+            } catch(e) {}
             buildTable();
             fillSelect('region',      REGIONS,              DEFAULT_REGION);
             fillSelect('ventilation', VENTILATION_PROFILES, DEFAULT_VENTILATION);
