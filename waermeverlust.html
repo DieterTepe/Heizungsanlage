@@ -1289,11 +1289,11 @@
             <div class="grid-settings">
                 <div class="input-group">
                     <label for="sqm">Wohnungsgröße <span style="opacity:.6">(m²)</span></label>
-                    <input type="number" id="sqm" value="65" step="1" inputmode="numeric">
+                    <input type="number" id="sqm" value="100" step="1" inputmode="numeric">
                 </div>
                 <div class="input-group">
                     <label for="sollinnen">Soll-Innentemperatur <span style="opacity:.6">(°C)</span></label>
-                    <input type="number" id="sollinnen" value="22" step="0.5" inputmode="decimal">
+                    <input type="number" id="sollinnen" value="21" step="0.5" inputmode="decimal">
                     <span class="hint">Typisch 20–22 °C</span>
                 </div>
                 <div class="input-group">
@@ -1350,7 +1350,7 @@
                 </div>
                 <div class="input-group">
                     <label for="verbrauchAnteil">Anteil dieser Wohnung <span style="opacity:.6">(%)</span></label>
-                    <input type="number" id="verbrauchAnteil" value="100" step="1" min="1" max="100" inputmode="numeric">
+                    <input type="number" id="verbrauchAnteil" value="50" step="1" min="1" max="100" inputmode="numeric">
                     <span class="hint">Der Kessel versorgt auch Obergeschoss &amp; Warmwasser — nur den Anteil der Fußbodenheizung eintragen (z. B. aus der Heizkostenabrechnung)</span>
                 </div>
             </div>
@@ -1546,7 +1546,7 @@
             <div class="grid-settings">
                 <div class="input-group">
                     <label for="scen_innen">Wunsch-Innentemperatur <span style="opacity:.6">(°C)</span></label>
-                    <input type="number" id="scen_innen" value="22" step="0.5" inputmode="decimal">
+                    <input type="number" id="scen_innen" value="21" step="0.5" inputmode="decimal">
                     <span class="hint">Was soll's drinnen sein?</span>
                 </div>
                 <div class="input-group">
@@ -2450,7 +2450,7 @@
                     `<div class="chart-expl">
                         <p><strong>Was du siehst:</strong> Tagesmittel aller ${days.length} vollständigen Tage aus deinem Import, unabhängig davon, wie viele Zeilen in der Tabelle stehen.</p>
                         <p><strong>So liest du es:</strong> Läuft der Vorlauf deutlich über dem Rücklauf, heizt die Anlage. Liegen beide übereinander, ist sie aus. Ein Sprung ohne Wetterwechsel bedeutet meist, dass jemand etwas verstellt hat.</p>
-                        ${jump ? `<p><strong>Auffällig:</strong> Um den ${shortDay(jump.d)} ${jump.dv > 0 ? 'steigt' : 'fällt'} der Vorlauf um ${f(Math.abs(jump.dv))} K. Wurde da Mischer oder Kessel verstellt? Dann ist der Zeitraum davor nicht mit dem danach vergleichbar.</p>` : ''}
+                        ${jump ? `<p><strong>Auffällig:</strong> Um den ${shortDay(jump.d)} ${jump.dv > 0 ? 'steigt' : 'fällt'} der Vorlauf um ${f(Math.abs(jump.dv))} K. Meist wurde dann am Kessel oder Mischer etwas verstellt. Die Heizkurve (Diagramm 1) mischt in diesem Fall zwei Einstellungen. Der UA-Wert bleibt brauchbar, weil er mit der gemessenen Wärme am Verteiler rechnet; nur die Tage direkt um den Sprung sind ungenau.</p>` : ''}
                         ${heat.length ? `<p><strong>Verbrauch in dieser Zeit:</strong> ${heat.length} Heiztage (Außen unter 15 °C) ergeben etwa <strong>${f(kwh, 0)} kWh Wärme</strong>, das sind rund ${f(gas, 0)} kWh Gas oder ${f(gas * cd.gasPrice, 0)} € ohne Grundpreis${cd.flowEstimated ? ` — gerechnet mit geschätzten ${f(cd.avgFlow, 0)} l/h` : ''}.</p>` : ''}
                     </div></div>`;
             }
