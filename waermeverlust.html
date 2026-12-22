@@ -1085,6 +1085,42 @@
             color: var(--ink-700);
             cursor: pointer;
         }
+        .flow-est-toggle {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin: 0 0 12px;
+            padding: 9px 13px;
+            background: var(--amber-light);
+            border: 1px solid #f5d98b;
+            border-radius: var(--r-sm);
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--amber);
+            cursor: pointer;
+        }
+        .flow-est-toggle input { width: 17px; height: 17px; accent-color: var(--amber); flex-shrink: 0; }
+        .flow-est-toggle .sub { font-weight: 500; opacity: .8; }
+        .est-box {
+            margin: 0 0 16px;
+            padding: 14px 16px;
+            background: var(--amber-light);
+            border: 1px solid #f5d98b;
+            border-radius: var(--r-md, 12px);
+            color: var(--ink-700);
+            font-size: 13.5px;
+            line-height: 1.55;
+        }
+        .est-box h4 { margin: 0 0 6px; font-size: 14px; color: var(--amber); }
+        .est-box p { margin: 0 0 8px; }
+        .est-box .est-k { font-family: var(--font-mono); font-weight: 700; color: var(--ink-900); }
+        .est-table { width: 100%; min-width: 0; border-collapse: collapse; margin: 8px 0 8px; font-size: 12.5px; }
+        .est-table thead { background: none; }
+        .est-table th:first-child { padding-left: 6px; }
+        .est-table th, .est-table td { padding: 5px 6px; white-space: nowrap; text-align: right; border-bottom: 1px solid rgba(180, 83, 9, .18); font-family: var(--font-mono); }
+        .est-table th:first-child, .est-table td:first-child { text-align: left; }
+        .est-table th { font-family: var(--font-body); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-500); }
+        .est-table tr.plaus td { background: var(--forest-light); color: var(--forest); font-weight: 700; }
         .csv-actions {
             display: flex;
             gap: 10px;
@@ -1238,6 +1274,31 @@
                     <select id="solar"></select>
                     <span class="hint">Beeinflusst Jahresprognose</span>
                 </div>
+                <div class="input-group" style="grid-column: 1 / -1; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--border);">
+                    <label style="text-transform: uppercase; letter-spacing: .07em; font-size: 11px; color: var(--ink-400);">Jahresverbrauch aus der Abrechnung <span style="opacity:.7; text-transform:none; letter-spacing:0;">(optional — dient als Anker für den Durchfluss &amp; als Gegenprobe)</span></label>
+                </div>
+                <div class="input-group">
+                    <label for="verbrauch">Gas-Verbrauch <span style="opacity:.6">(pro Jahr)</span></label>
+                    <input type="number" id="verbrauch" placeholder="z. B. 18000" step="1" inputmode="decimal">
+                </div>
+                <div class="input-group">
+                    <label for="verbrauchUnit">Einheit</label>
+                    <select id="verbrauchUnit">
+                        <option value="kwh" selected>kWh</option>
+                        <option value="m3">m³ (Kubikmeter)</option>
+                    </select>
+                    <span class="hint">So wie auf der Stadtwerke-Rechnung</span>
+                </div>
+                <div class="input-group">
+                    <label for="verbrauchFaktor">Umrechnung <span style="opacity:.6">(kWh je m³)</span></label>
+                    <input type="number" id="verbrauchFaktor" value="10.5" step="0.01" inputmode="decimal">
+                    <span class="hint">Nur bei m³: Brennwert × Zustandszahl, steht auf der Rechnung (ca. 10–11,5)</span>
+                </div>
+                <div class="input-group">
+                    <label for="verbrauchAnteil">Anteil dieser Wohnung <span style="opacity:.6">(%)</span></label>
+                    <input type="number" id="verbrauchAnteil" value="100" step="1" min="1" max="100" inputmode="numeric">
+                    <span class="hint">Der Kessel versorgt auch Obergeschoss &amp; Warmwasser — nur den Anteil der Fußbodenheizung eintragen (z. B. aus der Heizkostenabrechnung)</span>
+                </div>
             </div>
         </section>
 
@@ -1368,6 +1429,11 @@
                 </div>
                 <div id="csvLog" class="csv-log"></div>
             </div>
+
+            <label class="flow-est-toggle" for="flowEstimated">
+                <input type="checkbox" id="flowEstimated" checked onchange="saveFlowEstimated()">
+                <span>Durchfluss ist geschätzt <span class="sub">(TUF-2000M noch nicht aktiv) — Auswertung zeigt dann Hinweis &amp; Durchfluss-Spanne</span></span>
+            </label>
 
             <div class="table-wrap">
                 <div class="table-scroll">
@@ -1828,12 +1894,18 @@
                 'gasprice', 'baseprice', 'efficiency',
                 'region', 'ventilation', 'solar',
                 'sqm', 'sollinnen', 'normaussen', 'hgt',
+                'verbrauch', 'verbrauchUnit', 'verbrauchFaktor', 'verbrauchAnteil',
                 'scen_innen', 'scen_aussen', 'scen_kvl', 'scen_stufe', 'scen_flow'
             ];
             for (let i = 1; i <= numRows; i++) {
                 ids.push(`outT_${i}`, `inT_${i}`, `vl_${i}`, `rl_${i}`, `kvl_${i}`, `krl_${i}`, `flow_${i}`, `stufe_${i}`);
             }
             return ids;
+        }
+
+        function saveFlowEstimated() {
+            const el = document.getElementById('flowEstimated');
+            try { localStorage.setItem('waermeverlust_flowest', el && el.checked ? '1' : '0'); } catch (e) {}
         }
 
         function saveAll() {
@@ -2039,12 +2111,15 @@
             let avgKw_verlust = 0;
             let avgKesselVL = 0;
             let verteilWirkungsgrad = 1.0;
+            let verteilRaw = 1.0;
             if (hasAnyKesselData) {
                 avgKw_kessel  = hoursWithKessel.reduce((s, h) => s + h.kw_kessel, 0) / hoursWithKessel.length;
                 avgKw_verlust = hoursWithKessel.reduce((s, h) => s + h.kw_verlust, 0) / hoursWithKessel.length;
                 avgKesselVL   = hoursWithKessel.reduce((s, h) => s + h.kvl,        0) / hoursWithKessel.length;
                 if (avgKw_kessel > 0) {
-                    verteilWirkungsgrad = avgKw / avgKw_kessel;
+                    verteilRaw = avgKw / avgKw_kessel;
+                    // Physikalisch max. 100 % — darüber sind Kessel-/Verteiler-Werte inkonsistent
+                    verteilWirkungsgrad = Math.min(1, verteilRaw);
                 }
             }
 
@@ -2070,6 +2145,93 @@
             const day24Cost      = day24Gas * gasPriceEuroPerKwh + basePriceDay;
 
             let html = `<div class="log-details">${logLines.join('<br>')}</div>`;
+
+            // Hinweis: Durchfluss geschätzt (kein Sensor) — Kennzahl UA/Durchfluss ist davon unabhängig
+            const flowEstEl = document.getElementById('flowEstimated');
+            const flowEstimated = !!(flowEstEl && flowEstEl.checked);
+            // Gemeinsame Größen für Durchfluss-Hinweis und Verbrauchs-Abgleich
+            const fTot = getProfileFactor('ventilation', VENTILATION_PROFILES) * getProfileFactor('solar', SOLAR_PROFILES);
+            const dTn  = sollInnen - normAussen;
+            let kRatio = null, avgUAraw = null;
+            if (hoursWithUA.length > 0) {
+                kRatio   = hoursWithUA.reduce((s, h) => s + h.ua / h.flow, 0) / hoursWithUA.length;
+                avgUAraw = hoursWithUA.reduce((s, h) => s + h.ua, 0) / hoursWithUA.length;
+            }
+
+            // Jahresverbrauch aus der Gas-Abrechnung (optional)
+            let consumption = null;
+            const vbRaw = parseNum('verbrauch');
+            if (!isNaN(vbRaw) && vbRaw > 0 && hgt > 0) {
+                const unitEl = document.getElementById('verbrauchUnit');
+                const isM3   = unitEl && unitEl.value === 'm3';
+                let fk = parseNum('verbrauchFaktor');
+                if (isNaN(fk) || fk <= 0) fk = 10.5;
+                const kwhGas = isM3 ? vbRaw * fk : vbRaw;
+                let share = parseNum('verbrauchAnteil');
+                if (isNaN(share) || share <= 0 || share > 100) share = 100;
+                const etaDist = Math.min(verteilWirkungsgrad, 1);
+                const kwhHeatApt = kwhGas * (share / 100) * efficiency * etaDist;
+                const uaGas = (kwhHeatApt * 1000) / (hgt * 24);   // effektiver UA aus dem Verbrauch
+                consumption = { kwhGas, share, kwhHeatApt, uaGas };
+            }
+            const f0 = (x) => Math.round(x).toLocaleString('de-DE');
+
+            if (flowEstimated) {
+                let estBody = `<p>Leistung (kW), UA-Wert, Normheizlast und Kosten skalieren <strong>direkt mit dem Durchfluss</strong>
+                    (aktuell Ø ${avgFlow.toFixed(0)} l/h geschätzt). Vergleiche zwischen den Messpunkten und die Streuung sind davon <em>nicht</em> betroffen.</p>`;
+                if (kRatio !== null) {
+                    estBody +=`<p>Aus den Messungen unabhängig vom Durchfluss bestimmbar:
+                        <span class="est-k">UA ÷ Durchfluss = ${kRatio.toFixed(3)} W/K je l/h</span>
+                        <span style="opacity:.75">(aus ${hoursWithUA.length} Messung${hoursWithUA.length===1?'':'en'})</span></p>`;
+                    const testFlows = [120, 180, 250, 300, 400];
+                    let rows = '';
+                    testFlows.forEach(f => {
+                        const ua = kRatio * f;
+                        const pn = ua * fTot * dTn / 1000;
+                        const wm2 = (sqm > 0) ? (pn * 1000 / sqm) : NaN;
+                        const plaus = !isNaN(wm2) && wm2 >= 30 && wm2 <= 100;
+                        rows += `<tr class="${plaus ? 'plaus' : ''}"><td>${f} l/h</td><td>${ua.toFixed(0)}</td><td>${pn.toFixed(2)}</td><td>${isNaN(wm2) ? '—' : wm2.toFixed(0)}</td></tr>`;
+                    });
+                    estBody += `<div style="overflow-x:auto;"><table class="est-table"><thead><tr><th>Durchfluss</th><th>UA<br>W/K</th><th>Heizlast<br>kW</th><th>Spez.<br>W/m²</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+                    if (consumption) {
+                        const fImpl = consumption.uaGas / (kRatio * fTot);
+                        let pumpNote;
+                        if (fImpl >= 100 && fImpl <= 300) {
+                            pumpNote = 'Das liegt im Bereich einer Grundfos-Pumpe auf Stufe 1 (ca. 100–300 l/h) — das passt zusammen.';
+                        } else if (fImpl > 300) {
+                            pumpNote = 'Das liegt über dem, was die Pumpe auf Stufe 1 vermutlich schafft. Mögliche Gründe: die aufgeklebten Fühler zeigen eine zu kleine Spreizung, oder im Verbrauch steckt mehr als diese Wohnung (Obergeschoss, Warmwasser) — dann den Anteil unten anpassen.';
+                        } else {
+                            pumpNote = 'Das liegt unter dem Pumpenbereich (ca. 100–300 l/h). Prüfe Verbrauch und Anteil — vermutlich ist der Anteil zu klein angesetzt.';
+                        }
+                        estBody += `<p style="padding:10px 12px; background:rgba(255,255,255,.65); border-radius:8px; border:1px solid rgba(180,83,9,.25);">
+                            <strong>Rückrechnung aus deiner Abrechnung:</strong>
+                            ${f0(consumption.kwhGas)} kWh Gas × ${consumption.share.toFixed(0)} % Anteil × η ${(efficiency*100).toFixed(0)} %
+                            ≈ <strong>${f0(consumption.kwhHeatApt)} kWh Wärme/Jahr</strong> in der Wohnung
+                            → UA ≈ <strong>${consumption.uaGas.toFixed(0)} W/K</strong>
+                            → passender Durchfluss ≈ <strong style="font-size:15px;">${fImpl.toFixed(0)} l/h</strong>.<br>
+                            ${pumpNote}
+                            <span style="display:block; margin-top:4px; font-size:12px; opacity:.75;">Rechnung mit ${hgt} Heizgradtagen (Klima-Mittel, nicht dein konkretes Abrechnungsjahr) — ein Richtwert, kein Messwert.</span></p>`;
+                    }
+                    if (sqm > 0 && fTot > 0 && dTn > 0) {
+                        const fLo = (30  * sqm) / (kRatio * fTot * dTn);
+                        const fHi = (100 * sqm) / (kRatio * fTot * dTn);
+                        estBody += `<p style="margin:0;">Grobe Orientierung: Eine Heizlast von 30–100 W/m² (grün markiert, typisch für Wohngebäude) ergäbe einen Durchfluss von etwa
+                            <strong>${fLo.toFixed(0)}–${fHi.toFixed(0)} l/h</strong>. Das ist ein Plausibilitätsbereich, kein Messwert — ein echter Sensor (TUF-2000M) oder dein Gasverbrauch legt den Wert fest.</p>`;
+                    }
+                }
+                html += `<div class="est-box"><h4>⚠ Durchfluss geschätzt — Absolutwerte noch nicht belastbar</h4>${estBody}</div>`;
+            } else if (consumption && avgUAraw !== null) {
+                // Echter Durchflusssensor: Messung gegen Abrechnung prüfen
+                const yearMeas = (avgUAraw * fTot * hgt * 24) / 1000;
+                const dev = ((yearMeas - consumption.kwhHeatApt) / consumption.kwhHeatApt) * 100;
+                const ok = Math.abs(dev) <= 20;
+                html += `<div class="warning-box ${ok ? 'info' : ''}"><span class="icon">${ok ? '✓' : '⚠'}</span><span>
+                    <strong>Abgleich mit Abrechnung:</strong> Messung hochgerechnet ≈ <strong>${f0(yearMeas)} kWh/a</strong> Wärme,
+                    Abrechnung (${f0(consumption.kwhGas)} kWh Gas × ${consumption.share.toFixed(0)} % × η ${(efficiency*100).toFixed(0)} %) ≈ <strong>${f0(consumption.kwhHeatApt)} kWh/a</strong>
+                    → Abweichung <strong>${dev >= 0 ? '+' : ''}${dev.toFixed(0)} %</strong>.
+                    ${ok ? 'Messung und Verbrauch passen gut zusammen.' : 'Größere Abweichung: Anteil der Wohnung, Warmwasser, Wetterjahr oder Fühler-Position prüfen.'}
+                    </span></div>`;
+            }
 
             html += `
                 <div class="summary-box">
@@ -2132,7 +2294,7 @@
                             <div class="result-item">
                                 <span class="result-label">Verteil-η</span>
                                 <span class="result-value val-violet">${(verteilWirkungsgrad*100).toFixed(1)}<span class="unit">%</span></span>
-                                <span class="result-sub">${verteilWirkungsgrad < 0.95 ? 'Optimierungspotenzial' : 'sehr gut'}</span>
+                                <span class="result-sub">${verteilRaw > 1.02 ? 'unplausibel (>100 %): Kessel-VL/RL prüfen' : (verteilWirkungsgrad < 0.95 ? 'Optimierungspotenzial' : 'sehr gut')}</span>
                             </div>
                         </div>
                         <p style="font-size:13.5px; color:var(--ink-700); margin-top:14px; line-height:1.6;">
@@ -2201,7 +2363,7 @@
                             <div class="result-item">
                                 <span class="result-label">UA-Wert</span>
                                 <span class="result-value val-teal">${avgUA.toFixed(0)}<span class="unit">W/K</span></span>
-                                <span class="result-sub">gemessen · pro K ΔT</span>
+                                <span class="result-sub">${flowEstimated ? 'Durchfluss geschätzt' : 'gemessen · pro K ΔT'}</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">UA spezifisch</span>
@@ -2211,7 +2373,7 @@
                             <div class="result-item">
                                 <span class="result-label">Normheizlast</span>
                                 <span class="result-value val-ember">${pNorm.toFixed(2)}<span class="unit">kW</span></span>
-                                <span class="result-sub">bei ${normAussen.toFixed(0)} °C außen</span>
+                                <span class="result-sub">bei ${normAussen.toFixed(0)} °C außen${flowEstimated ? ' · geschätzt' : ''}</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">Jahr · Wärme</span>
@@ -2824,14 +2986,14 @@
 
                 // Heizrelevante Messpunkte bevorzugen (Außen < 16 °C) + Min. Spreizung filtern
                 let filtered = validPoints.filter(p => p.outT < 16 && (minDT <= 0 || (p.vl - p.rl) >= minDT));
-                let filterNote = `Außen < 16 °C${minDT > 0 ? ', Spreizung ≥ ' + minDT.toFixed(1) + ' K' : ''}`;
+                let filterNote = `Außen < 16 °C${minDT > 0 ? ', Spreizung ≥ ' + minDT.toFixed(1).replace('.', ',') + ' K' : ''}`;
                 if (filtered.length < 10) {
                     filtered = validPoints.filter(p => p.outT < 20 && (minDT <= 0 || (p.vl - p.rl) >= minDT));
-                    filterNote = `Außen < 20 °C${minDT > 0 ? ', Spreizung ≥ ' + minDT.toFixed(1) + ' K' : ''}`;
+                    filterNote = `Außen < 20 °C${minDT > 0 ? ', Spreizung ≥ ' + minDT.toFixed(1).replace('.', ',') + ' K' : ''}`;
                 }
                 if (filtered.length < 5) {
                     filtered = minDT > 0 ? validPoints.filter(p => (p.vl - p.rl) >= minDT) : validPoints;
-                    filterNote = minDT > 0 ? `alle Temps, Spreizung ≥ ${minDT.toFixed(1)} K` : 'alle Temperaturen';
+                    filterNote = minDT > 0 ? `alle Temps, Spreizung ≥ ${minDT.toFixed(1).replace('.', ',')} K` : 'alle Temperaturen';
                 }
                 if (filtered.length < 5) {
                     filtered = validPoints;
@@ -2862,7 +3024,9 @@
                     setNum(`rl_${row}`,   p.rl);
                     setStr(`flow_${row}`,  presetFlow);
                     setStr(`stufe_${row}`, presetStufe);
-                    // kvl, krl → leer (manuelle Eingabe)
+                    // kvl, krl → leeren (manuelle Eingabe; sonst bleiben Demo-Werte aus Zeile 1 stehen)
+                    setStr(`kvl_${row}`, '');
+                    setStr(`krl_${row}`, '');
                 });
 
                 // Speichern & Auto-Save-Listener neu anhängen
@@ -2895,6 +3059,11 @@
             fillSelect('ventilation', VENTILATION_PROFILES, DEFAULT_VENTILATION);
             fillSelect('solar',       SOLAR_PROFILES,       DEFAULT_SOLAR);
             loadAll();
+            try {
+                const fe = localStorage.getItem('waermeverlust_flowest');
+                const feEl = document.getElementById('flowEstimated');
+                if (feEl && fe !== null) feEl.checked = (fe === '1');
+            } catch(e) {}
             // Konsistenz-Check: wenn NAT/HGT nicht zur gewählten Region passen → auf "Eigene Werte"
             const regionEl = document.getElementById('region');
             if (regionEl) {
