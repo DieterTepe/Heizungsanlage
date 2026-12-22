@@ -427,7 +427,7 @@
             font-weight: 700;
             color: var(--ember);
             background: var(--ember-light);
-            width: 30px;
+            min-width: 30px; padding: 0 4px;
             height: 30px;
             border-radius: 8px;
             display: inline-flex;
@@ -951,7 +951,7 @@
                 font-size: 12px;
             }
             .hour-badge {
-                width: 26px; height: 26px;
+                min-width: 26px; height: 26px;
                 font-size: 11.5px;
             }
             .summary-box .summary-intro { font-size: 13.5px; }
@@ -1134,6 +1134,21 @@
         .chart-svg .ch-lab { font-size: 11.5px; font-weight: 700; }
         .chart-expl { background: var(--bg-tint); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 4px 16px 8px; margin-top: 10px; }
         .chart-expl p { margin: 10px 0; }
+        .hour-date { display: block; margin-top: 3px; font-family: var(--font-mono); font-size: 10.5px; line-height: 1.2; color: var(--ink-500); white-space: nowrap; }
+        .csv-log .csv-warn { display: block; margin-top: 6px; color: var(--amber); }
+        .csv-log .csv-log-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .csv-log .assign { display: block; margin: 8px 0; padding: 9px 12px; background: #fff; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--ink-700); }
+        .csv-log .assign b { color: var(--forest); }
+        .est-table tr.current td { font-weight: 800; background: rgba(255, 255, 255, .75); }
+        .est-table tr.current.plaus td { background: var(--forest-light); }
+        .summary-box.feuchte-box.ok::before { background: var(--forest); }
+        .summary-box.feuchte-box.knapp::before { background: var(--amber); }
+        .summary-box.feuchte-box.kritisch::before { background: var(--rose); }
+        .feuchte-urteil { display: flex; gap: 12px; align-items: flex-start; padding: 13px 16px; border-radius: 10px; margin: 0 0 16px; font-size: 15px; line-height: 1.55; }
+        .feuchte-urteil .icon { font-size: 19px; line-height: 1.2; font-weight: 800; }
+        .feuchte-urteil.ok { background: var(--forest-light); color: #14532d; }
+        .feuchte-urteil.knapp { background: var(--amber-light); color: #78350f; }
+        .feuchte-urteil.kritisch { background: var(--rose-light); color: #881337; }
         .chart-empty { padding: 18px; background: var(--bg-tint); border-radius: var(--r-sm); color: var(--ink-500); font-size: 14px; }
         .csv-actions {
             display: flex;
@@ -1185,6 +1200,9 @@
         }
         .csv-log.ok { color: var(--forest); }
         .csv-log.err { color: var(--rose); }
+        .csv-picker-status.dup { color: #b45309; font-weight: 600; white-space: normal; overflow: visible; }
+        @media (max-width: 600px) { .csv-picker-row { flex-wrap: wrap; } .csv-picker-status { flex: 1 1 100% !important; padding-left: 4px; } }
+        [id^="pickerBtn_"].dup { border-color: #b45309; background: #fef3c7; color: #92400e; }
     </style>
 </head>
 <body>
@@ -1288,6 +1306,28 @@
                     <select id="solar"></select>
                     <span class="hint">Beeinflusst Jahresprognose</span>
                 </div>
+                <div class="input-group">
+                    <label for="nutzung">Wohnung zurzeit</label>
+                    <select id="nutzung" onchange="onNutzungChange()">
+                        <option value="abwesend" selected>Abwesend — Feuchteschutz</option>
+                        <option value="bewohnt">Bewohnt — Wohlfühltemperatur</option>
+                    </select>
+                    <span class="hint">Abwesend: bewertet Taupunkt und Schimmelgrenze statt der Soll-Temperatur</span>
+                </div>
+                <div class="input-group" id="grpFeuchteEcke">
+                    <label for="feuchteEcke">Kälteste Ecke <span style="opacity:.6">(Dämmung)</span></label>
+                    <select id="feuchteEcke" onchange="onNutzungChange()">
+                        <option value="0.8">Gut gedämmt (Faktor 0,80)</option>
+                        <option value="0.7" selected>Mindestwert der Norm (0,70)</option>
+                        <option value="0.55">Ungedämmter Altbau (0,55)</option>
+                    </select>
+                    <span class="hint">Wie warm die kälteste Wandecke noch bleibt. 0,70 rechnet vorsichtig.</span>
+                </div>
+                <div class="input-group" id="grpFeuchteRH">
+                    <label for="feuchteRH">Luftfeuchte innen <span style="opacity:.6">(%, optional)</span></label>
+                    <input type="number" id="feuchteRH" placeholder="leer = Schätzung" step="1" min="10" max="100" inputmode="decimal">
+                    <span class="hint">Vom Hygrometer in der Wohnung. Leer: Schätzung für eine leere, trockene Wohnung</span>
+                </div>
                 <div class="input-group" style="grid-column: 1 / -1; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--border);">
                     <label style="text-transform: uppercase; letter-spacing: .07em; font-size: 11px; color: var(--ink-400);">Jahresverbrauch aus der Abrechnung <span style="opacity:.7; text-transform:none; letter-spacing:0;">(optional — dient als Anker für den Durchfluss &amp; als Gegenprobe)</span></label>
                 </div>
@@ -1374,7 +1414,7 @@
                     <div class="csv-settings-label">Auswahl-Filter</div>
                     <div class="csv-setting-group">
                         <label for="csvMode">Messwerte</label>
-                        <select id="csvMode" onchange="updateCsvModeUI()">
+                        <select id="csvMode" autocomplete="off" onchange="updateCsvModeUI()">
                             <option value="auto" selected>automatisch</option>
                             <option value="day">Tagesmittel</option>
                             <option value="hour">Einzelstunden</option>
@@ -1382,7 +1422,7 @@
                     </div>
                     <div class="csv-setting-group">
                         <label for="csvMaxPerDay">Pro Tag max.</label>
-                        <select id="csvMaxPerDay">
+                        <select id="csvMaxPerDay" autocomplete="off">
                             <option value="1">1 Messung</option>
                             <option value="2">2 Messungen</option>
                             <option value="3" selected>3 Messungen</option>
@@ -1391,19 +1431,19 @@
                     </div>
                     <div class="csv-setting-group">
                         <label for="csvTotalPoints">Gesamt</label>
-                        <select id="csvTotalPoints">
-                            <option value="20" selected>20 Punkte</option>
+                        <select id="csvTotalPoints" autocomplete="off">
+                            <option value="20">20 Punkte</option>
                             <option value="50">50 Punkte</option>
                             <option value="100">100 Punkte</option>
-                            <option value="0">Alle</option>
+                            <option value="0" selected>Alle</option>
                         </select>
                     </div>
                     <div class="csv-setting-group">
                         <label for="csvMinDT">Min. Spreizung</label>
-                        <select id="csvMinDT">
-                            <option value="0">keine</option>
+                        <select id="csvMinDT" autocomplete="off">
+                            <option value="0" selected>keine</option>
                             <option value="0.5">0,5 K</option>
-                            <option value="1.0" selected>1,0 K</option>
+                            <option value="1.0">1,0 K</option>
                             <option value="1.5">1,5 K</option>
                         </select>
                     </div>
@@ -1412,7 +1452,7 @@
                     <div class="csv-settings-label">Vorbelegung Tabelle</div>
                     <div class="csv-setting-group">
                         <label for="csvPresetStufe">Mischer-Stufe</label>
-                        <select id="csvPresetStufe">
+                        <select id="csvPresetStufe" autocomplete="off">
                             <option value="1" selected>1</option>
                             <option value="1.5">1,5</option>
                             <option value="2">2</option>
@@ -1430,10 +1470,10 @@
                     </div>
                     <div class="csv-setting-group">
                         <label for="csvPresetFlow">Durchfluss</label>
-                        <select id="csvPresetFlow">
-                            <option value="120" selected>120 l/h</option>
+                        <select id="csvPresetFlow" autocomplete="off">
+                            <option value="120">120 l/h</option>
                             <option value="150">150 l/h</option>
-                            <option value="180">180 l/h</option>
+                            <option value="180" selected>180 l/h</option>
                             <option value="200">200 l/h</option>
                             <option value="250">250 l/h</option>
                             <option value="300">300 l/h</option>
@@ -1444,7 +1484,7 @@
                     </div>
                 </div>
                 <div class="csv-actions">
-                    <button class="btn-csv-import" id="csvImportBtn" disabled onclick="importCSVData()">
+                    <button class="btn-csv-import" id="csvImportBtn" disabled onclick="importCSVData(false)">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 17 12 21 16 17"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"/></svg>
                         Übernehmen
                     </button>
@@ -1516,17 +1556,17 @@
                 </div>
                 <div class="input-group">
                     <label for="scen_kvl">Kessel-Vorlauf <span style="opacity:.6">(°C)</span></label>
-                    <input type="number" id="scen_kvl" value="50" step="1" inputmode="numeric">
+                    <input type="number" id="scen_kvl" value="35" step="1" inputmode="numeric">
                     <span class="hint">Auto-Übernahme aus Messreihe wenn dort eingetragen</span>
                 </div>
                 <div class="input-group">
                     <label for="scen_stufe">Aktuelle Mischer-Stufe <span style="opacity:.6">(1–10)</span></label>
-                    <input type="number" id="scen_stufe" value="2.5" step="0.5" min="0" max="10" inputmode="decimal">
+                    <input type="number" id="scen_stufe" value="1" step="0.5" min="0" max="10" inputmode="decimal">
                     <span class="hint">Fallback wenn Messreihe keine Mischer-Stufen enthält</span>
                 </div>
                 <div class="input-group">
                     <label for="scen_flow">Durchfluss <span style="opacity:.6">(l/h)</span></label>
-                    <input type="number" id="scen_flow" value="450" step="10" inputmode="numeric">
+                    <input type="number" id="scen_flow" value="180" step="10" inputmode="numeric">
                     <span class="hint">Auto-Übernahme aus Messreihe · änderbar für Pumpen-Szenarien</span>
                 </div>
             </div>
@@ -1547,7 +1587,7 @@
         <div class="modal-content">
             <button class="close-btn" onclick="closeCharts()" aria-label="Schließen">×</button>
             <h2 id="chartTitle">Diagramme &amp; Ist-Heizkurve</h2>
-            <p class="modal-lead">Gezeichnet aus den Zeilen deiner Messreihe — wenn du in der Tabelle etwas änderst und neu auswertest, ändern sich die Bilder mit.</p>
+            <p class="modal-lead">Gezeichnet aus deinen Messwerten — wenn du in der Tabelle etwas änderst und neu auswertest, ändern sich die Bilder mit.</p>
             <div id="chartBody"></div>
         </div>
     </div>
@@ -1759,6 +1799,12 @@
                 automatisch als Default — die Mischer-Berechnung wird damit präziser.
             </p>
 
+            <p>
+                <strong>Ausnahme Mischer:</strong> Liegt der Kessel-Vorlauf mehr als 2 K über dem Verteiler-Vorlauf, mischt der Mischer
+                Rücklauf bei. Durch den Kessel fließt dann nur ein Teil des Durchflusses, und die Formel ergäbe einen viel zu hohen Verlust.
+                In diesem Fall zeigt das Tool stattdessen den Kesselwasser-Anteil.
+            </p>
+
             <h3><span class="num">11</span> Gaskosten vs. Wärme</h3>
             <p>
                 Die berechnete Wärmemenge ist <strong>nicht</strong> mit dem Gasverbrauch identisch. Ein Brennwertkessel
@@ -1776,7 +1822,30 @@
                 <li><strong>Auch eine einzelne Messung</strong> liefert bereits eine brauchbare Schätzung.</li>
             </ul>
 
-            <h3><span class="num">13</span> Datenspeicherung</h3>
+            <h3><span class="num">13</span> Feuchteschutz bei Abwesenheit</h3>
+            <p>
+                Steht „Wohnung zurzeit“ auf <strong>Abwesend</strong>, bewertet das Tool nicht die Soll-Temperatur, sondern ob es an der
+                kältesten Wandecke feucht werden kann:
+            </p>
+            <div class="formula-box">
+                <span class="var">T<sub>Ecke</sub></span> = <span class="var">T<sub>außen</sub></span> + <span class="var">f</span> · (<span class="var">T<sub>innen</sub></span> − <span class="var">T<sub>außen</sub></span>)
+            </div>
+            <ul>
+                <li><strong>f</strong> ist der Temperaturfaktor der Ecke. 0,70 ist der Mindestwert nach DIN 4108-2, gut gedämmte Wände liegen höher.</li>
+                <li><strong>Taupunkt:</strong> Wird die Ecke kälter, schlägt sich Wasser nieder.</li>
+                <li><strong>Schimmelgrenze:</strong> Ab 80 % Feuchte direkt an der Wand kann Schimmel wachsen, bei langer Dauer schon ab 70 %. Bewertet wird deshalb das höchste 7-Tage-Mittel.</li>
+                <li><strong>Ohne Hygrometer</strong> wird die Luftfeuchte geschätzt: Außenluft mit 90 % Feuchte plus eine geringe Feuchtelast, wie sie für unbewohnte Räume angesetzt wird (270 Pa bei 0 °C außen).</li>
+            </ul>
+
+            <h3><span class="num">14</span> Prüfung beim CSV-Import</h3>
+            <ul>
+                <li>Dieselbe Datei bei zwei Sensoren wird nicht übernommen.</li>
+                <li>Bei Kälte und laufender Heizung muss gelten: Außen &lt; Raum &lt; Rücklauf &lt; Vorlauf. Passt das nicht, schlägt das Tool die richtige Zuordnung vor. Im Sommer darf die Wohnung kühler sein als draußen.</li>
+                <li>Einzelne Ausreißer, unmögliche Werte und Stunden mit Rücklauf über Vorlauf werden ausgelassen und im Protokoll genannt.</li>
+                <li>Unterschiedliche Zeiträume, ein stehender Außenfühler und kaputte Zeilen werden gemeldet.</li>
+            </ul>
+
+            <h3><span class="num">15</span> Datenspeicherung</h3>
             <p>
                 Alle Eingaben werden automatisch lokal im Browser gespeichert (localStorage). Die Seite kann jederzeit geschlossen werden,
                 die Werte sind beim nächsten Öffnen wieder da. Über <strong>"Zurücksetzen"</strong> kannst du komplett neu beginnen.
@@ -1795,7 +1864,7 @@
         let numRows = 8;
 
         const DEFAULT_HOUR_1 = {
-            outT: '10.0', inT: '22.0', vl: '30.0', rl: '28.0', kvl: '30.1', krl: '27.9', flow: '450', stufe: '2.5'
+            outT: '5.0', inT: '19.5', vl: '24.8', rl: '22.2', kvl: '', krl: '', flow: '180', stufe: '1'
         };
 
         // Klimaregionen Deutschland (nach DIN EN 12831 / DIN V 4710-2, vereinfacht)
@@ -1900,6 +1969,146 @@
         // ===== Diagramm-Overlay =====
         let chartData = null;
         let lastImportMeta = null;   // {daily, minDT} des letzten CSV-Imports (für Hinweise im Diagramm-Overlay)
+        let importSeries = null;     // alle vollständigen Tage des Imports: [{d, o, v, r, i, im}]
+        let rowLabels = [];          // Datum (und Uhrzeit) je Tabellenzeile
+        const IMPORT_KEY = 'waermeverlust_import';
+        const DEFVER_KEY = 'waermeverlust_defver';
+
+        function saveImportInfo() {
+            try { localStorage.setItem(IMPORT_KEY, JSON.stringify({ meta: lastImportMeta, series: importSeries, labels: rowLabels })); }
+            catch (e) { console.warn('Import-Infos nicht gespeichert:', e); }
+        }
+        function loadImportInfo() {
+            try {
+                const o = JSON.parse(localStorage.getItem(IMPORT_KEY) || 'null');
+                if (!o) return;
+                lastImportMeta = o.meta || null;
+                importSeries = Array.isArray(o.series) ? o.series : null;
+                rowLabels = Array.isArray(o.labels) ? o.labels : [];
+            } catch (e) { console.warn('Import-Infos nicht lesbar:', e); }
+        }
+
+        // Zahl mit deutschem Komma
+        const de = (x, d = 0) => Number(x).toFixed(d).replace('.', ',');
+        const shortDay = d => { const p = d.split('.'); return `${p[2]}.${p[1]}.`; };
+
+        // ===== Feuchteschutz =====
+        // Sättigungsdampfdruck über Wasser in Pa (Magnus-Formel) und Taupunkt zu einem Dampfdruck
+        const pSat = t => 611.2 * Math.exp(17.62 * t / (243.12 + t));
+        const tauPunkt = p => { const x = Math.log(p / 611.2); return 243.12 * x / (17.62 - x); };
+        // Schätzung ohne Hygrometer: Außenluft mit 90 % Feuchte + geringe Feuchtelast einer leeren Wohnung
+        // (270 Pa bei 0 °C außen, bei 20 °C keine — unterste Feuchteklasse der DIN EN ISO 13788)
+        const RF_AUSSEN = 0.90;
+        const pLeer = o => RF_AUSSEN * pSat(o) + 270 * Math.min(1, Math.max(0, (20 - o) / 20));
+
+        function isAbwesend() {
+            const el = document.getElementById('nutzung');
+            return !el || el.value !== 'bewohnt';
+        }
+        function updateNutzungUI() {
+            const on = isAbwesend();
+            ['grpFeuchteEcke', 'grpFeuchteRH'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = on ? '' : 'none';
+            });
+        }
+        function onNutzungChange() {
+            updateNutzungUI();
+            saveAll();
+            if (chartData) calculate();
+        }
+
+        // Bewertet Heiztage (oder Tabellenzeilen): Temperatur der kältesten Ecke gegen Taupunkt und Schimmelgrenze
+        function computeFeuchte(uaRows) {
+            let fRsi = parseNum('feuchteEcke');
+            if (!(fRsi > 0 && fRsi < 1)) fRsi = 0.7;
+            const rh = parseNum('feuchteRH');
+            const measured = rh >= 10 && rh <= 100;
+            const fromSeries = !!(importSeries && importSeries.length);
+            const src = fromSeries
+                ? importSeries.filter(x => x.o < 15).map(x => ({ d: x.d, o: x.o, i: x.i, im: x.im }))
+                : uaRows.filter(r => r.outT < 15).map(r => ({ d: null, o: r.outT, i: r.inT, im: r.inT }));
+            if (!src.length) return null;
+            const pts = src.map(x => {
+                const p = measured ? rh / 100 * pSat(x.i) : pLeer(x.o);
+                const ts = x.o + fRsi * (x.i - x.o);
+                return { ...x, p, ts, tau: tauPunkt(p), grenze: tauPunkt(p / 0.8),
+                         rhIn: 100 * p / pSat(x.i), rhEcke: 100 * p / pSat(ts), rhMax: 80 * pSat(ts) / pSat(x.i) };
+            });
+            const maxBy = (a, k) => a.reduce((m, q) => q[k] > m[k] ? q : m);
+            const minBy = (a, k) => a.reduce((m, q) => q[k] < m[k] ? q : m);
+            // Schimmel braucht anhaltende Feuchte → höchstes 7-Tage-Mittel (mind. 5 Tage), sonst höchster Einzelwert
+            let week = null;
+            if (fromSeries) {
+                const dayNo = d => { const p = d.split('.').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) / 864e5; };
+                pts.forEach(q => { q.n = dayNo(q.d); });
+                pts.forEach(q => {
+                    const w = pts.filter(z => z.n > q.n - 7 && z.n <= q.n);
+                    if (w.length < 5) return;
+                    const m = w.reduce((a, z) => a + z.rhEcke, 0) / w.length;
+                    if (!week || m > week.v) week = { v: m, d: q.d };
+                });
+            }
+            const worst = maxBy(pts, 'rhEcke');
+            const rate = week ? week.v : worst.rhEcke;
+            const status = (rate >= 80 || worst.rhEcke >= 100) ? 'kritisch' : (rate >= 70 ? 'knapp' : 'ok');
+            return { pts, fRsi, rh, measured, fromSeries, week, worst, rate, status,
+                     kaltRaum: minBy(pts, 'im'), kaltEcke: minBy(pts, 'ts'), streng: minBy(pts, 'rhMax'),
+                     rhLo: minBy(pts, 'rhIn').rhIn, rhHi: maxBy(pts, 'rhIn').rhIn,
+                     nOver: pts.filter(q => q.rhEcke >= 80).length };
+        }
+
+        function feuchteBoxHTML(fe) {
+            if (!fe) return `<div class="warning-box info"><span class="icon">ℹ</span><span><strong>Feuchteschutz:</strong> Dafür brauche ich Messungen mit Innen- und Außentemperatur bei weniger als 15 °C außen.</span></div>`;
+            const am = q => q.d ? 'am ' + shortDay(q.d) : 'laut Tabelle';
+            const icon = { ok: '✓', knapp: '!', kritisch: '⚠' }[fe.status];
+            const basis = fe.measured ? `bei ${de(fe.rh)} % Luftfeuchte in der Wohnung` : 'bei geschätzter Luftfeuchte';
+            const wann = fe.week ? 'in der ungünstigsten Woche' : 'im ungünstigsten Fall';
+            const urteil = {
+                ok: `<strong>Kein kritischer Bereich</strong> ${basis}. Die kälteste Ecke kommt ${wann} auf ${de(fe.rate)} % Oberflächenfeuchte und bleibt damit unter der Schimmelgrenze von 80 %.`,
+                knapp: `<strong>Wenig Reserve</strong> ${basis}. Die kälteste Ecke kommt ${wann} auf ${de(fe.rate)} % Oberflächenfeuchte. Ab 80 % kann Schimmel wachsen, bei langer Dauer schon ab 70 %.`,
+                kritisch: `<strong>Kritisch</strong> ${basis}. Die kälteste Ecke kommt ${wann} auf ${de(fe.rate)} % Oberflächenfeuchte, die Schimmelgrenze liegt bei 80 %. Lüften, entfeuchten oder etwas wärmer stellen.`
+            }[fe.status];
+            return `
+                <div class="summary-box feuchte-box ${fe.status}">
+                    <h4>Feuchteschutz · Taupunkt und Schimmelgrenze</h4>
+                    <p class="summary-intro">${fe.fromSeries ? `${fe.pts.length} Heiztage aus dem Import (Außen unter 15 °C)` : `${fe.pts.length} Tabellenzeile${fe.pts.length === 1 ? '' : 'n'} unter 15 °C außen`} · kälteste Ecke mit Faktor ${de(fe.fRsi, 2)}</p>
+                    <div class="feuchte-urteil ${fe.status}"><span class="icon">${icon}</span><span>${urteil}</span></div>
+                    <div class="result-grid">
+                        <div class="result-item">
+                            <span class="result-label">Kältester Raumwert</span>
+                            <span class="result-value val-teal">${de(fe.kaltRaum.im, 1)}<span class="unit">°C</span></span>
+                            <span class="result-sub">gemessen · ${am(fe.kaltRaum)}</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="result-label">Kälteste Ecke</span>
+                            <span class="result-value val-teal">${de(fe.kaltEcke.ts, 1)}<span class="unit">°C</span></span>
+                            <span class="result-sub">berechnet · ${am(fe.kaltEcke)}</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="result-label">Taupunkt dabei</span>
+                            <span class="result-value val-ember">${de(fe.kaltEcke.tau, 1)}<span class="unit">°C</span></span>
+                            <span class="result-sub">${de(fe.kaltEcke.ts - fe.kaltEcke.tau, 1)} K Abstand${fe.measured ? '' : ' · geschätzt'}</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="result-label">Luftfeuchte erlaubt</span>
+                            <span class="result-value val-forest">≤ ${de(Math.floor(fe.streng.rhMax))}<span class="unit">%</span></span>
+                            <span class="result-sub">am strengsten Tag${fe.streng.d ? ' · ' + shortDay(fe.streng.d) : ''}</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="result-label">Feuchte an der Ecke</span>
+                            <span class="result-value ${fe.status === 'ok' ? 'val-forest' : fe.status === 'knapp' ? 'val-ember' : 'val-rose'}">${de(fe.rate)}<span class="unit">%</span></span>
+                            <span class="result-sub">${fe.week ? `höchstes 7-Tage-Mittel · bis ${shortDay(fe.week.d)}` : 'höchster Einzelwert'}</span>
+                        </div>
+                    </div>
+                    <p style="font-size:13.5px; color:var(--ink-700); margin-top:14px; line-height:1.6;">
+                        ${fe.measured
+                            ? `Gerechnet wird mit deinen ${de(fe.rh)} % an allen Tagen.${fe.nOver ? ` An ${fe.nOver} Tag${fe.nOver === 1 ? '' : 'en'} läge die Ecke über 80 %.` : ''}`
+                            : `<strong>Die Luftfeuchte ist geschätzt</strong> (${de(fe.rhLo)}–${de(fe.rhHi)} % im Raum), weil die Sensoren nur Temperatur messen. Die Schätzung gilt für eine leere, trockene Wohnung. Aufsteigende Feuchte, ein Wasserschaden oder Wäsche würden sie überschreiten.`}
+                        Sicher ist nur ein Hygrometer in der Wohnung: Bleibt es an kalten Tagen unter <strong>${de(Math.floor(fe.streng.rhMax))} %</strong>, liegst du nach dieser Rechnung auf der sicheren Seite.
+                    </p>
+                </div>`;
+        }
 
         function openCharts() {
             if (!chartData) return;
@@ -1953,26 +2162,83 @@
                 g += `<line x1="${ml}" x2="${W - mr}" y1="${sy(l.y)}" y2="${sy(l.y)}" stroke="#6b574a" stroke-width="1.4" stroke-dasharray="5 4"/>` +
                      `<text class="ch-lab" x="${ml + 6}" y="${sy(l.y) - 6}">${l.label}</text>`;
             });
+            const nPts = o.series.reduce((a, se) => a + se.pts.length, 0);
+            const rad = nPts > 600 ? 2.3 : nPts > 200 ? 3.3 : 4.6;
+            o.series.forEach(se => {
+                se.pts.forEach(pt => {
+                    g += `<circle cx="${sx(pt.x)}" cy="${sy(pt.y)}" r="${rad}" fill="${se.color}" stroke="#fff" stroke-width="${nPts > 600 ? 0.6 : 1.4}"><title>${pt.tip}</title></circle>`;
+                });
+            });
             o.series.forEach(se => {
                 (se.lines || []).forEach(l => {
-                    g += `<line x1="${sx(l.x1)}" y1="${sy(l.y1)}" x2="${sx(l.x2)}" y2="${sy(l.y2)}" stroke="${l.color || se.color}" stroke-width="${l.thin ? 1.4 : 2.2}" stroke-linecap="round"${l.dash ? ' stroke-dasharray="6 5"' : ''}${l.thin ? ' opacity=".75"' : ''}/>`;
-                });
-                se.pts.forEach(pt => {
-                    g += `<circle cx="${sx(pt.x)}" cy="${sy(pt.y)}" r="4.6" fill="${se.color}" stroke="#fff" stroke-width="1.6"><title>${pt.tip}</title></circle>`;
+                    const pos = `x1="${sx(l.x1)}" y1="${sy(l.y1)}" x2="${sx(l.x2)}" y2="${sy(l.y2)}" stroke-linecap="round"`;
+                    if (!l.thin && !l.dash) g += `<line ${pos} stroke="#fff" stroke-width="5" opacity=".8"/>`;
+                    g += `<line ${pos} stroke="${l.color || se.color}" stroke-width="${l.thin ? 1.4 : 2.4}"${l.dash ? ' stroke-dasharray="6 5"' : ''}${l.thin ? ' opacity=".75"' : ''}/>`;
                 });
                 if (se.curve && se.curve.length > 1) {
-                    g += `<polyline fill="none" stroke="${se.color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${se.curve.map(c => sx(c.x).toFixed(1) + ',' + sy(c.y).toFixed(1)).join(' ')}"/>`;
+                    const pp = se.curve.map(c => sx(c.x).toFixed(1) + ',' + sy(c.y).toFixed(1)).join(' ');
+                    g += `<polyline fill="none" stroke="#fff" stroke-width="6" opacity=".8" stroke-linejoin="round" stroke-linecap="round" points="${pp}"/>` +
+                         `<polyline fill="none" stroke="${se.color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${pp}"/>`;
                     se.curve.forEach(c => {
-                        g += `<circle cx="${sx(c.x)}" cy="${sy(c.y)}" r="3.4" fill="#fff" stroke="${se.color}" stroke-width="2"><title>Median von ${c.n} Messungen · Außen ${String(+c.x.toFixed(1)).replace('.', ',')} °C · ${String(+c.y.toFixed(1)).replace('.', ',')} °C</title></circle>`;
+                        g += `<circle cx="${sx(c.x)}" cy="${sy(c.y)}" r="3.4" fill="#fff" stroke="${se.color}" stroke-width="2"><title>Median von ${c.n} Messungen · Außen ${de(c.x, 1)} °C · ${de(c.y, 1)} °C</title></circle>`;
                     });
                 }
-                if (se.endLabel) g += `<text class="ch-lab" x="${se.endLabel.x}" y="${se.endLabel.y}" text-anchor="${se.endLabel.anchor || 'end'}" style="fill:var(--ink-900)">${se.endLabel.text}</text>`;
+            });
+            (o.paths || []).forEach(p => {
+                const pp = p.pts.map(c => sx(c.x).toFixed(1) + ',' + sy(c.y).toFixed(1)).join(' ');
+                g += `<polyline fill="none" stroke="#fff" stroke-width="5" opacity=".8" points="${pp}"/>` +
+                     `<polyline fill="none" stroke="${p.color}" stroke-width="2.6" stroke-linejoin="round"${p.dash ? ' stroke-dasharray="6 5"' : ''} points="${pp}"/>`;
             });
             (o.marks || []).forEach(m => {
                 g += `<circle cx="${sx(m.x)}" cy="${sy(m.y)}" r="6" fill="#fff" stroke="${m.color}" stroke-width="2.4"/>` +
                      `<text class="ch-lab" x="${sx(m.x) - 10}" y="${sy(m.y) - 10}" text-anchor="end" style="fill:var(--ink-900)">${m.label}</text>`;
             });
             return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.aria}">${g}</svg>`;
+        }
+
+        // Zeitverlauf: eine Linie je Fühler, Lücken bleiben Lücken
+        function svgTime(o) {
+            const W = o.W, H = Math.round(Math.min(380, Math.max(250, W * 0.6)));
+            const ml = 46, mr = 12, mt = 20, mb = 30;
+            const n0 = o.days[0].n, n1 = o.days[o.days.length - 1].n;
+            const all = o.days.flatMap(q => o.series.map(se => q[se.key]));
+            const lo = Math.min(...all), hi = Math.max(...all), y0 = lo - (hi - lo) * 0.05, y1 = hi + (hi - lo) * 0.05;
+            const sx = n => ml + (n - n0) / Math.max(1, n1 - n0) * (W - ml - mr);
+            const sy = v => H - mb - (v - y0) / (y1 - y0) * (H - mt - mb);
+            let g = '';
+            niceTicks(y0, y1, 6).forEach(t => {
+                g += `<line class="ch-grid" x1="${ml}" x2="${W - mr}" y1="${sy(t)}" y2="${sy(t)}"/><text class="ch-tick" x="${ml - 8}" y="${sy(t) + 4}" text-anchor="end">${String(t).replace('.', ',')}</text>`;
+            });
+            // Zeitachse: Monatsanfänge, bei kurzen Exporten einzelne Tage
+            const span = n1 - n0, MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+            const step = Math.max(1, Math.ceil(span / 7));
+            for (let n = n0; n <= n1; n++) {
+                const dt = new Date(n * 864e5), dom = dt.getUTCDate();
+                if (span > 45 ? dom !== 1 : (n - n0) % step !== 0) continue;
+                g += `<line class="ch-grid" x1="${sx(n)}" x2="${sx(n)}" y1="${mt}" y2="${H - mb}"/><text class="ch-tick" x="${sx(n)}" y="${H - mb + 17}" text-anchor="middle">${span > 45 ? MON[dt.getUTCMonth()] : dom + '.' + (dt.getUTCMonth() + 1) + '.'}</text>`;
+            }
+            g += `<line class="ch-axis" x1="${ml}" x2="${W - mr}" y1="${H - mb}" y2="${H - mb}"/>`;
+            g += `<text class="ch-title" transform="translate(13 ${(mt + H - mb) / 2}) rotate(-90)" text-anchor="middle">Tagesmittel [°C]</text>`;
+            if (o.mark) {
+                const right = sx(o.mark.n) > W * 0.62;
+                g += `<line x1="${sx(o.mark.n)}" x2="${sx(o.mark.n)}" y1="${mt}" y2="${H - mb}" stroke="#3b2e26" stroke-width="1.4" stroke-dasharray="4 4"/>` +
+                     `<text class="ch-lab" x="${sx(o.mark.n) + (right ? -6 : 6)}" y="${mt - 6}" text-anchor="${right ? 'end' : 'start'}" style="fill:var(--ink-900)">${o.mark.label}</text>`;
+            }
+            o.series.forEach(se => {
+                let seg = [];
+                const flush = () => { if (seg.length) g += `<polyline fill="none" stroke="${se.color}" stroke-width="${se.w || 2.2}" stroke-linejoin="round" stroke-linecap="round" points="${seg.join(' ')}"/>`; seg = []; };
+                o.days.forEach((q, k) => {
+                    if (k && q.n - o.days[k - 1].n > 2) flush();
+                    seg.push(sx(q.n).toFixed(1) + ',' + sy(q[se.key]).toFixed(1));
+                });
+                flush();
+            });
+            // Unsichtbare Streifen für die Anzeige beim Antippen / Überfahren
+            const bw = Math.max(3, (W - ml - mr) / Math.max(1, span));
+            o.days.forEach(q => {
+                g += `<rect x="${sx(q.n) - bw / 2}" y="${mt}" width="${bw}" height="${H - mt - mb}" fill="transparent"><title>${shortDay(q.d)} · ${o.series.map(se => se.name + ' ' + de(q[se.key], 1) + ' °C').join(' · ')}</title></rect>`;
+            });
+            return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Zeitverlauf der Temperaturen">${g}</svg>`;
         }
 
         function buildChartsHTML(cd, W) {
@@ -1985,7 +2251,7 @@
             const pad = (a, b, p) => { const d = (b - a) || 1; return [a - d * p, b + d * p]; };
             const stufen = [...new Set(rows.map(r => r.stufe).filter(v => isFinite(v)))];
             const mixTxt = stufen.length === 1
-                ? `Der Mischer stand in allen Zeilen auf Stufe ${f(stufen[0], stufen[0] % 1 ? 1 : 0)}. Die Kurve zeigt also die Regelung des Kessels plus eine feste Mischung — eine andere Mischer-Stellung verschiebt sie.`
+                ? `Der Mischer stand in allen Zeilen auf Stufe ${f(stufen[0], stufen[0] % 1 ? 1 : 0)}. Die Kurve zeigt also, was Kessel und feste Mischung zusammen liefern. Bei fest eingestelltem Kessel-Vorlauf ändert sich der Vorlauf im Kreis nur dadurch, wie lange der Brenner läuft. Eine andere Mischer-Stellung verschiebt die Kurve.`
                 : (stufen.length > 1 ? `Die Zeilen haben unterschiedliche Mischer-Stufen (${f(Math.min(...stufen), 1)}–${f(Math.max(...stufen), 1)}); das macht die Kurve unschärfer.` : '');
 
             // ---- 1) Ist-Heizkurve
@@ -2032,9 +2298,10 @@
                 const at = (rg, t) => rg.intercept + rg.slope * t;
                 const inRange = t => t >= xa - 1 && t <= xb + 1;
                 const refs = [0, 10].filter(inRange).map(t => `bei ${t} °C außen ${f(at(rVL, t))} °C Vorlauf`).join(', ');
-                const zTxt = zones ? `Im Median liegt der Vorlauf bei den kältesten Tagen (Ø ${f(zones[0].out)} °C außen) bei ${f(zones[0].vl)} °C, bei mittleren (Ø ${f(zones[1].out)} °C) bei ${f(zones[1].vl)} °C und bei den mildesten (Ø ${f(zones[2].out)} °C) bei ${f(zones[2].vl)} °C.` : '';
+                const wort = cd.meta && cd.meta.daily ? 'Tagen' : 'Messungen';
+                const zTxt = zones ? `Im Median liegt der Vorlauf bei den kältesten ${wort} (Ø ${f(zones[0].out)} °C außen) bei ${f(zones[0].vl)} °C, bei mittleren (Ø ${f(zones[1].out)} °C) bei ${f(zones[1].vl)} °C und bei den mildesten (Ø ${f(zones[2].out)} °C) bei ${f(zones[2].vl)} °C.` : '';
                 const shapeTxt = zShape === 'knick'
-                    ? `Die Kurve ist <strong>keine Gerade</strong>: Sie ist bei kaltem und mittlerem Wetter fast flach und fällt erst bei mildem Wetter deutlich ab — dort fährt die Regelung Richtung Heizgrenze herunter. Die gestrichelte Gerade mittelt das alles und wirkt dadurch steiler (im Schnitt ${f(Math.abs(rVL.slope), 2)} K je Grad${refs ? ', ' + refs : ''}); für die Frage „was kommt bei Kälte im Kreis an“ ist der Median verlässlicher.`
+                    ? `Die Kurve ist <strong>keine Gerade</strong>: Sie ist bei kaltem und mittlerem Wetter fast flach und fällt erst bei mildem Wetter deutlich ab — das kann an kürzeren Brennerlaufzeiten liegen oder daran, dass in dieser Zeit anders eingestellt war (Mischer, Kessel). Die gestrichelte Gerade mittelt das alles und wirkt dadurch steiler (im Schnitt ${f(Math.abs(rVL.slope), 2)} K je Grad${refs ? ', ' + refs : ''}); für die Frage „was kommt bei Kälte im Kreis an“ ist der Median verlässlicher.${cd.days && cd.days.length > 10 ? ' Ob verstellt wurde, siehst du in Diagramm 4.' : ''}`
                     : zShape === 'steigt'
                     ? `Der Vorlauf steigt, wenn es kälter wird: im Schnitt etwa ${f(Math.abs(rVL.slope), 2)} K je Grad weniger Außentemperatur${refs ? ' (' + refs + ')' : ''}.`
                     : `Der Vorlauf bleibt über den ganzen Bereich fast gleich${zones ? '' : ` (Steigung ${f(rVL.slope, 2)} K je Grad)`} — die Regelung reagiert kaum aufs Wetter.`;
@@ -2088,7 +2355,7 @@
                     body2 = `
                     <p><strong>Was du siehst:</strong> Jeder Punkt ist eine Zeile: Heizleistung (Durchfluss × Spreizung × 1,16) über dem Temperaturunterschied zwischen innen und außen. Die dunkle Linie ist der <strong>UA-Wert deiner Auswertung: ${f(uaShown, 0)} W/K</strong> — gezeichnet als Ursprungsgerade (Leistung = UA × Temperaturunterschied).</p>
                     <p><strong>Warum keine Ausgleichsgerade:</strong> ${why.join(' und ')}. Das ist bei Einzelstunden normal: Der Fußboden ist träge, die Spreizung folgt dem Wetter stündlich kaum. Eine Gerade durch so eine Wolke wäre zu flach und würde die Heizlast zu klein schätzen. Deshalb nimmt die Auswertung hier das Mittel der Einzelwerte.</p>
-                    ${meta && !meta.daily ? `<p><strong>Tipp:</strong> Stelle beim Import <em>Auswertung</em> auf „Tagesmittel“ (oder „Automatisch“ bei 5 und mehr Tagen). Tagesmittel glätten das Rauschen, und die Gerade wird meist belastbar${meta.minDT > 0 ? `. Außerdem schneidet „Min. Spreizung ≥ ${f(meta.minDT, 1)} K“ die unteren Punkte ab (die flache Unterkante der Punktwolke) und verfälscht jede Gerade — für die Gerade besser auf „keine“` : ''}.</p>` : ''}
+                    ${meta && !meta.daily ? `<p><strong>Tipp:</strong> Stelle beim Import <em>Messwerte</em> auf „Tagesmittel“ (oder „automatisch“ bei 5 und mehr Tagen). Tagesmittel glätten das Rauschen, und die Gerade wird meist belastbar${meta.minDT > 0 ? `. Außerdem schneidet „Min. Spreizung ≥ ${f(meta.minDT, 1)} K“ die unteren Punkte ab (die flache Unterkante der Punktwolke) und verfälscht jede Gerade — für die Gerade besser auf „keine“` : ''}.</p>` : ''}
                     ${okFit && dTn > xb ? `<p><strong>Normheizlast:</strong> Bis zum Norm-Temperaturunterschied von ${f(dTn, 0)} K (${f(cd.sollInnen, 0)} °C innen bei ${f(cd.normAussen, 0)} °C außen) landet die Linie bei etwa ${f(Math.max(0, yAt(dTn)) / 1000, 1)} kW — das ist derselbe Wert wie in der Auswertung.</p>` : ''}`;
                 }
                 html += `<div class="chart-expl">${body2}
@@ -2099,8 +2366,41 @@
 
             // ---- 3) Raumtemperatur
             const h3 = rows.filter(r => isFinite(r.outT) && isFinite(r.inT));
-            html += `<div class="chart-card"><h3><span class="num">3</span> Raumtemperatur — hält die Anlage dein Ziel?</h3>`;
-            if (h3.length < 3) {
+            const fe = cd.abwesend ? cd.feuchte : null;
+            html += `<div class="chart-card"><h3><span class="num">3</span> ${cd.abwesend ? 'Feuchteschutz — bleibt die Wohnung über Taupunkt und Schimmelgrenze?' : 'Raumtemperatur — hält die Anlage dein Ziel?'}</h3>`;
+            if (cd.abwesend) {
+                if (!fe || fe.pts.length < 3) {
+                    html += empty('Für dieses Diagramm werden mindestens 3 Tage oder Zeilen mit weniger als 15 °C außen gebraucht.');
+                } else {
+                    const C_G = '#be123c';
+                    const P = fe.pts, os = P.map(q => q.o);
+                    const oa = Math.min(...os), ob = Math.max(...os);
+                    const rgI = linReg(os, P.map(q => q.i)), mI = P.reduce((a, q) => a + q.i, 0) / P.length;
+                    const pAt = o => fe.measured ? fe.rh / 100 * pSat(rgI ? rgI.intercept + rgI.slope * o : mI) : pLeer(o);
+                    const grid = Array.from({ length: 31 }, (_, k) => oa + (ob - oa) * k / 30);
+                    const gr = grid.map(o => ({ x: o, y: tauPunkt(pAt(o) / 0.8) })), ta = grid.map(o => ({ x: o, y: tauPunkt(pAt(o)) }));
+                    const ys3 = P.flatMap(q => [q.i, q.ts]).concat(gr.map(q => q.y), ta.map(q => q.y));
+                    const day = q => q.d ? shortDay(q.d) + ' · ' : '';
+                    html += legend([['Raumluft (gemessen)', C_RL], ['Kälteste Ecke (berechnet)', C_VL], ['Schimmelgrenze (Linie)', C_G], ['Taupunkt (gestrichelt)', C_INK]]) +
+                        svgChart({ W, xDom: pad(oa, ob, 0.06), yDom: pad(Math.min(...ys3), Math.max(...ys3), 0.07), xLabel: 'Außentemperatur [°C]', yLabel: 'Temperatur in der Wohnung [°C]',
+                            series: [
+                                { name: 'Raum', color: C_RL, pts: P.map(q => ({ x: q.o, y: q.i, tip: `${day(q)}Außen ${f(q.o)} °C · Raum ${f(q.i)} °C` })) },
+                                { name: 'Ecke', color: C_VL, pts: P.map(q => ({ x: q.o, y: q.ts, tip: `${day(q)}Außen ${f(q.o)} °C · Ecke ${f(q.ts)} °C · Schimmelgrenze ${f(q.grenze)} °C · Oberflächenfeuchte ${f(q.rhEcke, 0)} %` })) }
+                            ],
+                            paths: [{ pts: gr, color: C_G }, { pts: ta, color: C_INK, dash: true }], aria: 'Raumtemperatur und kälteste Ecke im Vergleich zu Schimmelgrenze und Taupunkt' });
+                    const res = P.reduce((m, q) => (q.ts - q.grenze) < (m.ts - m.grenze) ? q : m), dr = res.ts - res.grenze;
+                    html += `<div class="chart-expl">
+                        <p><strong>Was du siehst:</strong> Blau ist die gemessene Raumtemperatur (${P.length} ${fe.fromSeries ? 'Heiztage' : 'Zeilen'}). Orange ist die Temperatur, die an der kältesten Wandecke noch ankommt (berechnet mit Faktor ${f(fe.fRsi, 2)}). An der roten Linie erreicht die Luft an der Wand 80 % Feuchte, ab dort kann Schimmel wachsen. An der gestrichelten Linie wird die Wand nass (Taupunkt).</p>
+                        <p><strong>So liest du es:</strong> Solange die orangen Punkte über der roten Linie liegen, ist alles in Ordnung. Je größer der Abstand, desto mehr Reserve.</p>
+                        <p><strong>Dein Ergebnis:</strong> ${dr > 0
+                            ? `Alle Punkte liegen über der roten Linie. Am knappsten ist es ${res.d ? 'am ' + shortDay(res.d) : 'bei ' + f(res.o) + ' °C außen'} mit <strong>${f(dr)} K</strong> Reserve.`
+                            : `An ${fe.nOver} von ${P.length} ${fe.fromSeries ? 'Tagen' : 'Zeilen'} liegt die Ecke <strong>unter</strong> der roten Linie, im ungünstigsten Fall um ${f(-dr)} K.`}</p>
+                        <p><strong>${fe.measured ? 'Luftfeuchte:' : 'Achtung:'}</strong> ${fe.measured
+                            ? `Gerechnet mit ${f(fe.rh, 0)} % in der Wohnung an allen Tagen.`
+                            : 'Rote und gestrichelte Linie beruhen auf einer geschätzten Luftfeuchte (leere, trockene Wohnung). Mit einem Hygrometer-Wert im Feld „Luftfeuchte innen“ werden sie genau.'}</p>
+                    </div>`;
+                }
+            } else if (h3.length < 3) {
                 html += empty('Für dieses Diagramm werden mindestens 3 Zeilen mit Innen- und Außentemperatur gebraucht.');
             } else {
                 const rg = linReg(h3.map(r => r.outT), h3.map(r => r.inT));
@@ -2121,10 +2421,39 @@
                     <p><strong>Was du siehst:</strong> Raumtemperatur innen über der Außentemperatur (ein Punkt je Zeile, dunkle Linie = Ausgleichsgerade). Die gestrichelte Linie ist deine Soll-Innentemperatur.</p>
                     <p><strong>So liest du es:</strong> Hielte die Anlage die Temperatur konstant, läge die Gerade flach auf dem Soll. Je steiler sie nach unten läuft, wenn es kälter wird, desto weniger gleicht die Anlage das Wetter aus${rg ? ` (hier ${f(rg.slope, 2)} K Raumtemperatur je Grad Außentemperatur)` : ''}.</p>
                     ${verdict ? `<p><strong>Dein Ergebnis:</strong> ${verdict}</p>` : ''}
-                    ${mixTxt ? `<p>${mixTxt}</p>` : ''}
                 </div>`;
             }
             html += `</div>`;
+
+            // ---- 4) Verlauf über die Zeit (nur mit CSV-Import)
+            if (cd.days && cd.days.length >= 3) {
+                const days = cd.days.map(q => { const p = q.d.split('.').map(Number); return { ...q, n: Date.UTC(p[0], p[1] - 1, p[2]) / 864e5 }; });
+                // Größter Sprung im Vorlauf während der Heizzeit: 4 Tage davor gegen 4 Tage danach
+                let jump = null;
+                const avgV = a => a.reduce((x, q) => x + q.v, 0) / a.length;
+                for (let k = 4; k + 4 <= days.length; k++) {
+                    const a = days.slice(k - 4, k), b = days.slice(k, k + 4);
+                    if (b[3].n - a[0].n > 10 || b.reduce((x, q) => x + q.o, 0) / 4 > 15) continue;
+                    const dv = avgV(b) - avgV(a);
+                    if (Math.abs(dv) >= 2.5 && (!jump || Math.abs(dv) > Math.abs(jump.dv))) jump = { n: days[k].n, d: days[k].d, dv };
+                }
+                const heat = days.filter(q => q.o < 15);
+                const kwh = heat.reduce((a, q) => a + Math.max(0, q.v - q.r) * C_WATER * cd.avgFlow * 24 / 1000, 0);
+                const gas = kwh / cd.verteil / cd.efficiency;
+                const ser4 = [
+                    { key: 'o', name: 'Außen', color: '#a89a8e', w: 1.8 }, { key: 'i', name: 'Raum', color: C_KVL },
+                    { key: 'r', name: 'Rücklauf', color: C_RL }, { key: 'v', name: 'Vorlauf', color: C_VL }
+                ];
+                html += `<div class="chart-card"><h3><span class="num">4</span> Verlauf — was ist wann passiert?</h3>` +
+                    legend([['Vorlauf', C_VL], ['Rücklauf', C_RL], ['Raum', C_KVL], ['Außen', '#a89a8e']]) +
+                    svgTime({ W, days, series: ser4, mark: jump ? { n: jump.n, label: `${shortDay(jump.d)} Vorlauf ${jump.dv > 0 ? '+' : '−'}${f(Math.abs(jump.dv))} K` } : null }) +
+                    `<div class="chart-expl">
+                        <p><strong>Was du siehst:</strong> Tagesmittel aller ${days.length} vollständigen Tage aus deinem Import, unabhängig davon, wie viele Zeilen in der Tabelle stehen.</p>
+                        <p><strong>So liest du es:</strong> Läuft der Vorlauf deutlich über dem Rücklauf, heizt die Anlage. Liegen beide übereinander, ist sie aus. Ein Sprung ohne Wetterwechsel bedeutet meist, dass jemand etwas verstellt hat.</p>
+                        ${jump ? `<p><strong>Auffällig:</strong> Um den ${shortDay(jump.d)} ${jump.dv > 0 ? 'steigt' : 'fällt'} der Vorlauf um ${f(Math.abs(jump.dv))} K. Wurde da Mischer oder Kessel verstellt? Dann ist der Zeitraum davor nicht mit dem danach vergleichbar.</p>` : ''}
+                        ${heat.length ? `<p><strong>Verbrauch in dieser Zeit:</strong> ${heat.length} Heiztage (Außen unter 15 °C) ergeben etwa <strong>${f(kwh, 0)} kWh Wärme</strong>, das sind rund ${f(gas, 0)} kWh Gas oder ${f(gas * cd.gasPrice, 0)} € ohne Grundpreis${cd.flowEstimated ? ` — gerechnet mit geschätzten ${f(cd.avgFlow, 0)} l/h` : ''}.</p>` : ''}
+                    </div></div>`;
+            }
             return html;
         }
 
@@ -2142,7 +2471,7 @@
                 const d = (i === 1) ? DEFAULT_HOUR_1 : {outT: '', inT: '', vl: '', rl: '', kvl: '', krl: '', flow: '', stufe: ''};
                 rows.push(`
                     <tr>
-                        <td><span class="hour-badge">${i}</span></td>
+                        <td><span class="hour-badge">${i}</span>${rowLabels[i - 1] ? `<span class="hour-date">${rowLabels[i - 1]}</span>` : ''}</td>
                         <td><input type="text" id="outT_${i}" value="${d.outT}" placeholder="—" inputmode="decimal"></td>
                         <td><input type="text" id="inT_${i}"  value="${d.inT}"  placeholder="—" inputmode="decimal"></td>
                         <td><input type="text" id="vl_${i}"   value="${d.vl}"   placeholder="—" inputmode="decimal"></td>
@@ -2163,6 +2492,7 @@
                 'region', 'ventilation', 'solar',
                 'sqm', 'sollinnen', 'normaussen', 'hgt',
                 'verbrauch', 'verbrauchUnit', 'verbrauchFaktor', 'verbrauchAnteil',
+                'nutzung', 'feuchteEcke', 'feuchteRH',
                 'scen_innen', 'scen_aussen', 'scen_kvl', 'scen_stufe', 'scen_flow'
             ];
             for (let i = 1; i <= numRows; i++) {
@@ -2221,10 +2551,14 @@
             } catch (e) { console.warn('Laden fehlgeschlagen:', e); }
         }
 
+        // Ein einziger Listener für alle Felder (auch für später erzeugte Tabellenzeilen)
+        let autoSaveOn = false;
         function attachAutoSave() {
-            getAllInputIds().forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.addEventListener('input', debounce(saveAll, 400));
+            if (autoSaveOn) return;
+            autoSaveOn = true;
+            const save = debounce(saveAll, 400);
+            document.addEventListener('input', e => {
+                if (e.target && e.target.id && !e.target.closest('.csv-import-box')) save();
             });
         }
 
@@ -2244,7 +2578,7 @@
         function resetAll() {
             if (!confirm('Wirklich alle Eingaben zurücksetzen?')) return;
             localStorage.removeItem(STORAGE_KEY);
-            localStorage.removeItem('waermeverlust_numrows');
+            ['waermeverlust_numrows', 'waermeverlust_flowest', IMPORT_KEY, DEFVER_KEY].forEach(k => localStorage.removeItem(k));
             location.reload();
         }
 
@@ -2339,11 +2673,17 @@
                 let kw = (flow * C_WATER * deltaT_wasser) / 1000;  // Verteiler-Leistung (= an Wohnung)
                 if (kw < 0) kw = 0;
 
+                // Liegt der Kessel-Vorlauf deutlich über dem Verteiler-Vorlauf, mischt der Mischer Rücklauf bei.
+                // Dann fließt durch den Kessel nur ein Teil des Durchflusses, und „Durchfluss × Kessel-Spreizung“
+                // ergäbe einen viel zu hohen Leitungsverlust. Verlust daher nur ohne Beimischung berechnen.
+                const kvlOk  = !isNaN(kvl) && kvl > 0;
+                const mischt = kvlOk && kvl > vl + 2;
+
                 // Kessel-Leistung & Leitungsverlust (wenn Kessel-Daten vorhanden)
                 let kw_kessel = kw;
                 let kw_verlust = 0;
                 let hasKesselData = false;
-                if (!isNaN(kvl) && !isNaN(krl) && kvl > 0 && kvl > krl) {
+                if (kvlOk && !isNaN(krl) && kvl > krl && !mischt) {
                     const deltaT_kessel = kvl - krl;
                     kw_kessel  = (flow * C_WATER * deltaT_kessel) / 1000;
                     kw_verlust = kw_kessel - kw;
@@ -2379,22 +2719,22 @@
                     if (deltaTestrich > 0) {
                         kEstrich = (kw * 1000) / deltaTestrich;
                     }
-                    uaInfo = ` │ ΔT-Raum <strong>${deltaT_raum.toFixed(1)} K</strong> → UA <strong>${ua.toFixed(0)} W/K</strong>`;
+                    uaInfo = ` │ ΔT-Raum <strong>${de(deltaT_raum, 1)} K</strong> → UA <strong>${de(ua, 0)} W/K</strong>`;
                     hoursWithUA.push({ kw, kw_kessel, kw_verlust, hasKesselData, kvl, krl, ua, kEstrich, deltaT_wasser, deltaT_raum, inT, outT, vl, rl, flow, stufe, stufeProX, x_gemessen, hour: i });
                 } else {
                     uaInfo = ' <span style="opacity:0.55;">(Innen/Außen fehlt — kein UA)</span>';
                 }
 
-                hoursValid.push({ kw, kw_kessel, kw_verlust, hasKesselData, kvl, krl, deltaT_wasser, vl, rl, flow, stufe, stufeProX, x_gemessen, outT, inT, hour: i });
+                hoursValid.push({ kw, kw_kessel, kw_verlust, hasKesselData, kvlOk, mischt, kvl, krl, deltaT_wasser, vl, rl, flow, stufe, stufeProX, x_gemessen, outT, inT, hour: i });
                 const kesselNote = hasKesselData
-                    ? ` <span style="color: var(--violet);">│ Kessel <strong>${kw_kessel.toFixed(3)} kW</strong> · Verlust <strong>${kw_verlust.toFixed(3)} kW</strong></span>`
+                    ? ` <span style="color: var(--violet);">│ Kessel <strong>${de(kw_kessel, 3)} kW</strong> · Verlust <strong>${de(kw_verlust, 3)} kW</strong></span>`
                     : '';
                 const stufeNote = (stufeProX !== null)
-                    ? ` <span style="color: var(--violet);">│ Stufe ${stufe.toFixed(1)} · x=${x_gemessen.toFixed(3)}</span>`
+                    ? ` <span style="color: var(--violet);">│ Stufe ${de(stufe, 1)} · x=${de(x_gemessen, 3)}</span>`
                     : '';
                 logLines.push(
-                    `Nr. ${i.toString().padStart(2,' ')} · ΔT-W <strong>${deltaT_wasser.toFixed(1)} K</strong>, ` +
-                    `${flow} l/h → <strong>${kw.toFixed(3)} kW</strong>${kesselNote}${stufeNote}${uaInfo}`
+                    `Nr. ${i.toString().padStart(2,' ')}${rowLabels[i - 1] ? ' · ' + rowLabels[i - 1] : ''} · ΔT-W <strong>${de(deltaT_wasser, 1)} K</strong>, ` +
+                    `${flow} l/h → <strong>${de(kw, 3)} kW</strong>${kesselNote}${stufeNote}${uaInfo}`
                 );
             }
 
@@ -2427,13 +2767,17 @@
             if (hasAnyKesselData) {
                 avgKw_kessel  = hoursWithKessel.reduce((s, h) => s + h.kw_kessel, 0) / hoursWithKessel.length;
                 avgKw_verlust = hoursWithKessel.reduce((s, h) => s + h.kw_verlust, 0) / hoursWithKessel.length;
-                avgKesselVL   = hoursWithKessel.reduce((s, h) => s + h.kvl,        0) / hoursWithKessel.length;
                 if (avgKw_kessel > 0) {
                     verteilRaw = avgKw / avgKw_kessel;
                     // Physikalisch max. 100 % — darüber sind Kessel-/Verteiler-Werte inkonsistent
                     verteilWirkungsgrad = Math.min(1, verteilRaw);
                 }
             }
+
+            const hoursKVL = hoursValid.filter(h => h.kvlOk);
+            const hasAnyKVL = hoursKVL.length > 0;
+            if (hasAnyKVL) avgKesselVL = hoursKVL.reduce((s, h) => s + h.kvl, 0) / hoursKVL.length;
+            const kesselVerlustOffen = hoursValid.some(h => h.mischt && !isNaN(h.krl));
 
             // Mischer-Kalibrierung aus Messreihe (Zeilen mit Stufe + Kessel-VL)
             const hoursWithStufeKalib = hoursValid.filter(h => h.stufeProX !== null && !isNaN(h.stufeProX));
@@ -2459,10 +2803,17 @@
             let html = `<div class="log-details">${logLines.join('<br>')}</div>`;
 
             // Daten für das Diagramm-Overlay
-            chartData = { rows: hoursValid, uaRows: hoursWithUA, sollInnen, normAussen, flowEstimated: flowEstimatedFlag, avgFlow };
+            chartData = { rows: hoursValid, uaRows: hoursWithUA, sollInnen, normAussen, flowEstimated: flowEstimatedFlag, avgFlow, meta: lastImportMeta,
+                abwesend: isAbwesend(), feuchte: null, days: importSeries, efficiency, gasPrice: gasPriceEuroPerKwh, verteil: verteilWirkungsgrad };
             html += `<div class="chart-btn-row"><button class="btn-charts" onclick="openCharts()">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 6"/><polyline points="15 6 21 6 21 12"/></svg>
                 Diagramme &amp; Ist-Heizkurve ansehen</button></div>`;
+
+            // Feuchteschutz (Wohnung zurzeit nicht bewohnt)
+            if (chartData.abwesend) {
+                chartData.feuchte = computeFeuchte(hoursWithUA);
+                html += feuchteBoxHTML(chartData.feuchte);
+            }
 
             // Hinweis: Durchfluss geschätzt (kein Sensor) — Kennzahl UA/Durchfluss ist davon unabhängig
             const flowEstimated = flowEstimatedFlag;
@@ -2485,7 +2836,7 @@
                     uaRelErr = (2 * uaReg.se / uaReg.slope) * 100;
                 }
                 avgUAraw = useReg ? uaReg.slope : uaMean;
-                if (chartData) { chartData.useReg = useReg; chartData.ua = avgUAraw; chartData.r2 = uaRegTry ? uaRegTry.r2 : null; chartData.meta = lastImportMeta; }
+                if (chartData) { chartData.useReg = useReg; chartData.ua = avgUAraw; chartData.r2 = uaRegTry ? uaRegTry.r2 : null; }
                 const flowRows = hoursWithUA.reduce((s, h) => s + h.flow, 0) / hoursWithUA.length;
                 kRatio = avgUAraw / flowRows;
             }
@@ -2514,19 +2865,20 @@
 
             if (flowEstimated) {
                 let estBody = `<p>Leistung (kW), UA-Wert, Normheizlast und Kosten skalieren <strong>direkt mit dem Durchfluss</strong>
-                    (aktuell Ø ${avgFlow.toFixed(0)} l/h geschätzt). Vergleiche zwischen den Messpunkten und die Streuung sind davon <em>nicht</em> betroffen.</p>`;
+                    (aktuell Ø ${de(avgFlow, 0)} l/h geschätzt). Vergleiche zwischen den Messpunkten und die Streuung sind davon <em>nicht</em> betroffen.</p>`;
                 if (kRatio !== null) {
                     estBody +=`<p>Aus den Messungen unabhängig vom Durchfluss bestimmbar:
-                        <span class="est-k">UA ÷ Durchfluss = ${kRatio.toFixed(3)} W/K je l/h</span>
+                        <span class="est-k">UA ÷ Durchfluss = ${de(kRatio, 3)} W/K je l/h</span>
                         <span style="opacity:.75">(aus ${hoursWithUA.length} Messung${hoursWithUA.length===1?'':'en'})</span></p>`;
-                    const testFlows = [120, 180, 250, 300, 400];
+                    const curFlow = Math.round(avgFlow);
+                    const testFlows = [...new Set([120, 180, 250, 300, 400, curFlow])].sort((a, b) => a - b);
                     let rows = '';
                     testFlows.forEach(f => {
                         const ua = kRatio * f;
                         const pn = ua * fTot * dTn / 1000;
                         const wm2 = (sqm > 0) ? (pn * 1000 / sqm) : NaN;
                         const plaus = !isNaN(wm2) && wm2 >= 30 && wm2 <= 100;
-                        rows += `<tr class="${plaus ? 'plaus' : ''}"><td>${f} l/h</td><td>${ua.toFixed(0)}</td><td>${pn.toFixed(2)}</td><td>${isNaN(wm2) ? '—' : wm2.toFixed(0)}</td></tr>`;
+                        rows += `<tr class="${plaus ? 'plaus' : ''}${f === curFlow ? ' current' : ''}"><td>${f} l/h${f === curFlow ? ' ◀' : ''}</td><td>${de(ua, 0)}</td><td>${de(pn, 2)}</td><td>${isNaN(wm2) ? '—' : de(wm2)}</td></tr>`;
                     });
                     estBody += `<div style="overflow-x:auto;"><table class="est-table"><thead><tr><th>Durchfluss</th><th>UA<br>W/K</th><th>Heizlast<br>kW</th><th>Spez.<br>W/m²</th></tr></thead><tbody>${rows}</tbody></table></div>`;
                     if (consumption) {
@@ -2539,10 +2891,10 @@
                         }
                         estBody += `<p style="padding:10px 12px; background:rgba(255,255,255,.65); border-radius:8px; border:1px solid rgba(180,83,9,.25);">
                             <strong>Rückrechnung aus deiner Abrechnung:</strong>
-                            ${f0(consumption.kwhGas)} kWh Gas × ${consumption.share.toFixed(0)} % Anteil × η ${(efficiency*100).toFixed(0)} %
+                            ${f0(consumption.kwhGas)} kWh Gas × ${de(consumption.share, 0)} % Anteil × η ${de((efficiency*100), 0)} %
                             ≈ <strong>${f0(consumption.kwhHeatApt)} kWh Wärme/Jahr</strong> in der Wohnung
-                            → UA ≈ <strong>${consumption.uaGas.toFixed(0)} W/K</strong>
-                            → passender Durchfluss ≈ <strong style="font-size:15px;">${fImpl.toFixed(0)} l/h</strong>.<br>
+                            → UA ≈ <strong>${de(consumption.uaGas, 0)} W/K</strong>
+                            → passender Durchfluss ≈ <strong style="font-size:15px;">${de(fImpl, 0)} l/h</strong>.<br>
                             ${pumpNote}
                             <span style="display:block; margin-top:4px; font-weight:600;">Der Wert steht jetzt bei der Vorbelegung „Durchfluss“ zur Auswahl (${Math.round(fImpl)} l/h · aus Verbrauch).</span>
                             <span style="display:block; margin-top:4px; font-size:12px; opacity:.75;">Rechnung mit ${hgt} Heizgradtagen (Klima-Mittel, nicht dein konkretes Abrechnungsjahr) — ein Richtwert, kein Messwert.</span></p>`;
@@ -2551,7 +2903,8 @@
                         const fLo = (30  * sqm) / (kRatio * fTot * dTn);
                         const fHi = (100 * sqm) / (kRatio * fTot * dTn);
                         estBody += `<p style="margin:0;">Grobe Orientierung: Eine Heizlast von 30–100 W/m² (grün markiert, typisch für Wohngebäude) ergäbe einen Durchfluss von etwa
-                            <strong>${fLo.toFixed(0)}–${fHi.toFixed(0)} l/h</strong>. Das ist ein Plausibilitätsbereich, kein Messwert — ein echter Sensor (TUF-2000M) oder dein Gasverbrauch legt den Wert fest.</p>`;
+                            <strong>${de(fLo, 0)}–${de(fHi, 0)} l/h</strong>. Das ist ein Plausibilitätsbereich, kein Messwert — ein echter Sensor (TUF-2000M) oder dein Gasverbrauch legt den Wert fest.
+                            ${avgFlow < fLo ? `Dein Wert von ${de(avgFlow)} l/h liegt darunter. Das kann stimmen, wenn die Wohnung gut gedämmt ist, leer steht (kaum Lüftung) oder von der Wohnung darüber mitgeheizt wird.` : ''}</p>`;
                     }
                 }
                 html += `<div class="est-box"><h4>⚠ Durchfluss geschätzt — Absolutwerte noch nicht belastbar</h4>${estBody}
@@ -2563,8 +2916,8 @@
                 const ok = Math.abs(dev) <= 20;
                 html += `<div class="warning-box ${ok ? 'info' : ''}"><span class="icon">${ok ? '✓' : '⚠'}</span><span>
                     <strong>Abgleich mit Abrechnung:</strong> Messung hochgerechnet ≈ <strong>${f0(yearMeas)} kWh/a</strong> Wärme,
-                    Abrechnung (${f0(consumption.kwhGas)} kWh Gas × ${consumption.share.toFixed(0)} % × η ${(efficiency*100).toFixed(0)} %) ≈ <strong>${f0(consumption.kwhHeatApt)} kWh/a</strong>
-                    → Abweichung <strong>${dev >= 0 ? '+' : ''}${dev.toFixed(0)} %</strong>.
+                    Abrechnung (${f0(consumption.kwhGas)} kWh Gas × ${de(consumption.share, 0)} % × η ${de((efficiency*100), 0)} %) ≈ <strong>${f0(consumption.kwhHeatApt)} kWh/a</strong>
+                    → Abweichung <strong>${dev >= 0 ? '+' : ''}${de(dev, 0)} %</strong>.
                     ${ok ? 'Messung und Verbrauch passen gut zusammen.' : 'Größere Abweichung: Anteil der Wohnung, Warmwasser, Wetterjahr oder Fühler-Position prüfen.'}
                     </span></div>`;
             }
@@ -2582,26 +2935,36 @@
                     <div class="result-grid">
                         <div class="result-item">
                             <span class="result-label">Ø Heizleistung</span>
-                            <span class="result-value val-teal">${avgKw.toFixed(2)}<span class="unit">kW</span></span>
-                            <span class="result-sub">an Wohnung · ΔT-W ${avgDeltaWasser.toFixed(1)} K</span>
+                            <span class="result-value val-teal">${de(avgKw, 2)}<span class="unit">kW</span></span>
+                            <span class="result-sub">an Wohnung · ΔT-W ${de(avgDeltaWasser, 1)} K</span>
                         </div>
                         <div class="result-item">
                             <span class="result-label">Tag · Wärme</span>
-                            <span class="result-value val-ember">${day24Kwh.toFixed(1)}<span class="unit">kWh</span></span>
+                            <span class="result-value val-ember">${de(day24Kwh, 1)}<span class="unit">kWh</span></span>
                             <span class="result-sub">an Estrich abgegeben</span>
                         </div>
                         <div class="result-item">
                             <span class="result-label">Tag · Gas</span>
-                            <span class="result-value val-ember">${day24Gas.toFixed(1)}<span class="unit">kWh</span></span>
-                            <span class="result-sub">${hasAnyKesselData ? `aus Kessel ÷ η ${(efficiency*100).toFixed(0)}%` : `bei η = ${(efficiency*100).toFixed(0)} %`}</span>
+                            <span class="result-value val-ember">${de(day24Gas, 1)}<span class="unit">kWh</span></span>
+                            <span class="result-sub">${hasAnyKesselData ? `aus Kessel ÷ η ${de((efficiency*100), 0)}%` : `bei η = ${de((efficiency*100), 0)} %`}</span>
                         </div>
                         <div class="result-item">
                             <span class="result-label">Tageskosten</span>
-                            <span class="result-value val-forest">${day24Cost.toFixed(2)}<span class="unit">€</span></span>
+                            <span class="result-value val-forest">${de(day24Cost, 2)}<span class="unit">€</span></span>
                             <span class="result-sub">inkl. Grundpreis</span>
                         </div>
                     </div>
                 </div>`;
+
+            // ── Mischer: Anteil Kesselwasser / Rücklauf ──
+            const kvlRef = hasAnyKVL ? avgKesselVL : parseNum('scen_kvl');
+            if (kvlRef > avgVL + 2 && avgVL > avgRL) {
+                const xMix = (avgVL - avgRL) / (kvlRef - avgRL);
+                html += `<div class="warning-box info"><span class="icon">→</span><span><strong>Mischer:</strong>
+                    Bei ${de(kvlRef, 1)} °C Kessel-Vorlauf ${hasAnyKVL ? '(aus der Tabelle)' : '(aus dem Szenario-Feld)'} kommen rechnerisch etwa
+                    <strong>${de(xMix * 100)} % vom Kessel</strong> und ${de(100 - xMix * 100)} % aus dem Rücklauf.
+                    ${kesselVerlustOffen ? 'Ein Leitungsverlust wird hier nicht berechnet: Der Mischer mischt Rücklauf bei, durch den Kessel fließt deshalb nur ein Teil des Durchflusses.' : ''}</span></div>`;
+            }
 
             // ── Leitungsverlust-Sektion (nur wenn Kessel-Daten vorhanden) ──
             if (hasAnyKesselData) {
@@ -2613,32 +2976,32 @@
                         <h4>Leitungs- &amp; Verteilverlust</h4>
                         <p class="summary-intro">
                             ${hoursWithKessel.length} Messung${hoursWithKessel.length===1?'':'en'} mit Kessel-Werten ·
-                            Ø Kessel-VL <strong>${avgKesselVL.toFixed(1)} °C</strong>
+                            Ø Kessel-VL <strong>${de(avgKesselVL, 1)} °C</strong>
                         </p>
                         <div class="result-grid">
                             <div class="result-item">
                                 <span class="result-label">Kessel-Leistung</span>
-                                <span class="result-value val-violet">${avgKw_kessel.toFixed(2)}<span class="unit">kW</span></span>
+                                <span class="result-value val-violet">${de(avgKw_kessel, 2)}<span class="unit">kW</span></span>
                                 <span class="result-sub">vom Kessel produziert</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">An Wohnung</span>
-                                <span class="result-value val-teal">${avgKw.toFixed(2)}<span class="unit">kW</span></span>
+                                <span class="result-value val-teal">${de(avgKw, 2)}<span class="unit">kW</span></span>
                                 <span class="result-sub">am Verteiler ankommend</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">Leitungsverlust</span>
-                                <span class="result-value val-rose">${avgKw_verlust.toFixed(3)}<span class="unit">kW</span></span>
-                                <span class="result-sub">${yearVerlustAnteil.toFixed(1)} % des Kessels</span>
+                                <span class="result-value val-rose">${de(avgKw_verlust, 3)}<span class="unit">kW</span></span>
+                                <span class="result-sub">${de(yearVerlustAnteil, 1)} % des Kessels</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">Verteil-η</span>
-                                <span class="result-value val-violet">${(verteilWirkungsgrad*100).toFixed(1)}<span class="unit">%</span></span>
+                                <span class="result-value val-violet">${de((verteilWirkungsgrad*100), 1)}<span class="unit">%</span></span>
                                 <span class="result-sub">${verteilRaw > 1.02 ? 'unplausibel (>100 %): Kessel-VL/RL prüfen' : (verteilWirkungsgrad < 0.95 ? 'Optimierungspotenzial' : 'sehr gut')}</span>
                             </div>
                         </div>
                         <p style="font-size:13.5px; color:var(--ink-700); margin-top:14px; line-height:1.6;">
-                            <strong>Was bedeutet das?</strong> Pro Stunde gehen ${(avgKw_verlust*1000).toFixed(0)} W
+                            <strong>Was bedeutet das?</strong> Pro Stunde gehen ${de((avgKw_verlust*1000), 0)} W
                             in der Zuleitung zwischen Kessel und Fußbodenverteiler verloren. Diese Wärme heizt vermutlich Keller/Schächte mit,
                             kommt aber nicht in der Wohnung an. In der Jahresprognose unten ist dieser Verlust bei den Gaskosten bereits berücksichtigt.
                         </p>
@@ -2701,13 +3064,13 @@
 
                 const profileNote = (Math.abs(fTotal - 1.0) > 0.001)
                     ? `<p style="font-size:13px; margin: 0 0 14px; color: var(--violet); font-weight:600;">
-                        Prognose angepasst um Faktor ${fTotal.toFixed(2)}× (Lüftung ${fVent.toFixed(2)}× · Solar ${fSolar.toFixed(2)}×)${
-                            hasAnyKesselData ? ` · Verteil-η ${(verteilWirkungsgrad*100).toFixed(0)}%` : ''
+                        Prognose angepasst um Faktor ${de(fTotal, 2)}× (Lüftung ${de(fVent, 2)}× · Solar ${de(fSolar, 2)}×)${
+                            hasAnyKesselData ? ` · Verteil-η ${de((verteilWirkungsgrad*100), 0)}%` : ''
                         }
                        </p>`
                     : (hasAnyKesselData
                         ? `<p style="font-size:13px; margin: 0 0 14px; color: var(--violet); font-weight:600;">
-                            Jahres-Gaskosten enthalten Leitungsverlust (Verteil-η ${(verteilWirkungsgrad*100).toFixed(1)}%)
+                            Jahres-Gaskosten enthalten Leitungsverlust (Verteil-η ${de((verteilWirkungsgrad*100), 1)}%)
                            </p>`
                         : '');
 
@@ -2716,44 +3079,44 @@
                         <h4>Gebäude-Analyse · Energetische Beurteilung</h4>
                         <p class="summary-intro">
                             ${hoursWithUA.length} Messung${hoursWithUA.length===1?'':'en'} mit kompletter Innen-/Außentemperatur ·
-                            Ø Raum-ΔT <strong>${avgRaumDt.toFixed(1)} K</strong>
+                            Ø Raum-ΔT <strong>${de(avgRaumDt, 1)} K</strong>
                         </p>
                         ${profileNote}
                         ${methodNote}
                         <div class="result-grid">
                             <div class="result-item">
                                 <span class="result-label">UA-Wert</span>
-                                <span class="result-value val-teal">${avgUA.toFixed(0)}<span class="unit">W/K</span></span>
-                                <span class="result-sub">${useReg ? 'Gerade · R² ' + uaReg.r2.toFixed(2).replace('.', ',') + ' · ±' + uaRelErr.toFixed(0) + ' %' : 'Mittel der Einzelwerte'}${flowEstimated ? ' · Durchfluss geschätzt' : ''}</span>
+                                <span class="result-value val-teal">${de(avgUA, 0)}<span class="unit">W/K</span></span>
+                                <span class="result-sub">${useReg ? 'Gerade · R² ' + de(uaReg.r2, 2) + ' · ±' + de(uaRelErr) + ' %' : 'Mittel der Einzelwerte'}${flowEstimated ? ' · Durchfluss geschätzt' : ''}</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">UA spezifisch</span>
-                                <span class="result-value val-teal">${specUA.toFixed(2)}<span class="unit">W/m²K</span></span>
+                                <span class="result-value val-teal">${de(specUA, 2)}<span class="unit">W/m²K</span></span>
                                 <span class="result-sub">${specUaRating(specUA)}</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">Normheizlast</span>
-                                <span class="result-value val-ember">${pNorm.toFixed(2)}<span class="unit">kW</span></span>
-                                <span class="result-sub">bei ${normAussen.toFixed(0)} °C außen${flowEstimated ? ' · geschätzt' : ''}</span>
+                                <span class="result-value val-ember">${de(pNorm, 2)}<span class="unit">kW</span></span>
+                                <span class="result-sub">bei ${de(normAussen, 0)} °C außen${flowEstimated ? ' · geschätzt' : ''}</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">Jahr · Wärme</span>
-                                <span class="result-value val-ember">${yearKwhHeat.toFixed(0)}<span class="unit">kWh/a</span></span>
+                                <span class="result-value val-ember">${de(yearKwhHeat, 0)}<span class="unit">kWh/a</span></span>
                                 <span class="result-sub">HGT ${hgt} Kd</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">Spez. Verbrauch</span>
-                                <span class="result-value val-ember">${specYear.toFixed(0)}<span class="unit">kWh/m²a</span></span>
+                                <span class="result-value val-ember">${de(specYear, 0)}<span class="unit">kWh/m²a</span></span>
                                 <span class="result-sub"><span class="ef-badge ${eClass.css}">${eClass.label}</span></span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">Jahres-Gaskosten</span>
-                                <span class="result-value val-forest">${yearCost.toFixed(0)}<span class="unit">€</span></span>
+                                <span class="result-value val-forest">${de(yearCost, 0)}<span class="unit">€</span></span>
                                 <span class="result-sub">inkl. Grundpreis</span>
                             </div>
                         </div>
                         <p style="font-size:14px; margin-top:18px; color:var(--ink-700);">
-                            <strong>Einordnung:</strong> Klasse <strong>${eClass.label}</strong> — ${eClass.desc}
+                            <strong>Einordnung:</strong> Klasse <strong>${eClass.label}</strong> — ${eClass.desc}${flowEstimated ? ' <span style="opacity:.75">(gilt nur, wenn der geschätzte Durchfluss stimmt)</span>' : ''}
                         </p>`;
 
                 const warnings = [];
@@ -2764,13 +3127,13 @@
                     warnings.push(`Die Messpunkte streuen deutlich um die Gerade (R² ${dm(uaReg.r2, 2)}). Tagesmittel statt Einzelstunden laden und mehr Tage verwenden verbessert das.`);
                 }
                 if (!useReg && hoursWithUA.length >= 2 && uaSpreadPct > 30) {
-                    warnings.push(`UA-Werte streuen stark (Min ${minUA.toFixed(0)}, Max ${maxUA.toFixed(0)} W/K · Spanne ${uaSpreadPct.toFixed(0)} %). Mögliche Ursachen: nicht stationär, Lüften, Sonneneinstrahlung, Heizungs-Takt.`);
+                    warnings.push(`UA-Werte streuen stark (Min ${de(minUA, 0)}, Max ${de(maxUA, 0)} W/K · Spanne ${de(uaSpreadPct, 0)} %). Mögliche Ursachen: nicht stationär, Lüften, Sonneneinstrahlung, Heizungs-Takt.`);
                 }
                 if (avgDeltaWasser < 3) {
-                    warnings.push(`Wasser-Spreizung ist niedrig (${avgDeltaWasser.toFixed(1)} K). Eventuell läuft die Umwälzpumpe zu schnell oder der Mischer öffnet zu wenig.`);
+                    if (!chartData.abwesend) warnings.push(`Wasser-Spreizung ist niedrig (${de(avgDeltaWasser, 1)} K). Eventuell läuft die Umwälzpumpe zu schnell oder der Mischer öffnet zu wenig.`);
                 }
                 if (avgDeltaWasser > 10) {
-                    warnings.push(`Wasser-Spreizung ist hoch (${avgDeltaWasser.toFixed(1)} K). Eventuell zu geringer Durchfluss.`);
+                    warnings.push(`Wasser-Spreizung ist hoch (${de(avgDeltaWasser, 1)} K). Eventuell zu geringer Durchfluss.`);
                 }
                 if (specYear > 200) {
                     warnings.push('Spezifischer Jahresverbrauch ist hoch — eine energetische Sanierung würde sich vermutlich rentieren.');
@@ -2778,7 +3141,7 @@
 
                 // Mischer-Kalibrierung: Warnung bei großer Streuung
                 if (avgStufeProX !== null && stufeKalibStreuung !== null && stufeKalibStreuung > 30) {
-                    warnings.push(`Mischer-Skala variiert stark zwischen den Messpunkten (Streuung ${stufeKalibStreuung.toFixed(0)} %). Mögliche Ursachen: nichtlineare Mischer-Skala, Kessel-Vorlauf hat sich zwischen Messungen geändert, oder unterschiedliche Mischer-Stellungen wurden bei nicht-stationären Bedingungen gemessen.`);
+                    warnings.push(`Mischer-Skala variiert stark zwischen den Messpunkten (Streuung ${de(stufeKalibStreuung, 0)} %). Mögliche Ursachen: nichtlineare Mischer-Skala, Kessel-Vorlauf hat sich zwischen Messungen geändert, oder unterschiedliche Mischer-Stellungen wurden bei nicht-stationären Bedingungen gemessen.`);
                 }
 
                 warnings.forEach(w => {
@@ -2787,9 +3150,9 @@
 
                 // Positive Info-Zeile bei aktiver Mischer-Kalibrierung
                 if (avgStufeProX !== null && (stufeKalibStreuung === null || stufeKalibStreuung <= 30)) {
-                    const anteilProStufe = (100 / avgStufeProX).toFixed(1);
+                    const anteilProStufe = de(100 / avgStufeProX, 1);
                     const streuungNote = (stufeKalibStreuung !== null)
-                        ? ` · Streuung ${stufeKalibStreuung.toFixed(0)} %`
+                        ? ` · Streuung ${de(stufeKalibStreuung, 0)} %`
                         : '';
                     html += `<div class="warning-box info" style="background: rgba(124, 58, 237, 0.06); border-color: rgba(124, 58, 237, 0.3);">
                         <span class="icon" style="color: var(--violet);">✓</span>
@@ -2830,15 +3193,15 @@
                 stufeKalibN
             };
 
-            // Szenario-Felder konsistent zurücksetzen / mit aktuellen Messwerten füllen
+            // Szenario-Felder mit aktuellen Messwerten füllen; Außentemperatur und Kessel-Vorlauf bleiben wie eingegeben
             // (passiert bei jedem Klick auf "Messreihe auswerten")
+            const stufen = hoursValid.map(h => h.stufe).filter(v => !isNaN(v));
             const scenResets = {
                 'scen_innen':  sollInnen.toFixed(1),
-                'scen_aussen': '0',
-                'scen_kvl':    (hasAnyKesselData && avgKesselVL > avgVL + 2) ? avgKesselVL.toFixed(1) : '50',
-                'scen_stufe':  '2.5',
-                'scen_flow':   avgFlow > 0 ? Math.round(avgFlow).toString() : '450'
+                'scen_flow':   avgFlow > 0 ? Math.round(avgFlow).toString() : '180'
             };
+            if (hasAnyKVL && avgKesselVL > avgVL + 2) scenResets.scen_kvl = avgKesselVL.toFixed(1);
+            if (stufen.length) scenResets.scen_stufe = String(+(stufen.reduce((a, b) => a + b, 0) / stufen.length).toFixed(1));
             Object.keys(scenResets).forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.value = scenResets[id];
@@ -2984,7 +3347,7 @@
             if (s.off) {
                 html += `
                     <div class="summary-box scenario-result">
-                        <h4>Szenario · ${tInnen.toFixed(1)} °C innen bei ${tAussen.toFixed(1)} °C außen</h4>
+                        <h4>Szenario · ${de(tInnen, 1)} °C innen bei ${de(tAussen, 1)} °C außen</h4>
                         <div class="warning-box info">
                             <span class="icon">ℹ</span>
                             <span>Bei diesen Bedingungen ist <strong>keine Heizung nötig</strong> (${s.reason}). Eine moderne Regelung würde abschalten.</span>
@@ -2997,11 +3360,11 @@
                         ? '<span style="color: var(--rose);">⚠ Mischer am Limit</span>'
                         : s.mischerStatus === 'maxopen'
                             ? '<span style="color: var(--rose);">⚠ Kessel-VL knapp</span>'
-                            : `${(s.xSoll*100).toFixed(0)} % Kessel-VL-Anteil`;
+                            : `${de((s.xSoll*100), 0)} % Kessel-VL-Anteil`;
                     mischerHtml = `
                         <div class="result-item highlight">
                             <span class="result-label">Mischer-Stufe</span>
-                            <span class="result-value val-violet">${s.stufeSoll.toFixed(1)}<span class="unit">/10</span></span>
+                            <span class="result-value val-violet">${de(s.stufeSoll, 1)}<span class="unit">/10</span></span>
                             <span class="result-sub">${statusNote}</span>
                         </div>`;
                 } else if (s.mischerStatus === 'too_low') {
@@ -3009,7 +3372,7 @@
                         <div class="result-item" style="background: var(--rose-light); border-color: #fbb6ce;">
                             <span class="result-label" style="color: var(--rose);">Mischer-Stufe</span>
                             <span class="result-value val-rose" style="font-size: 18px;">Kessel zu niedrig</span>
-                            <span class="result-sub">VL ≥ ${(s.tVL+2).toFixed(0)} °C nötig</span>
+                            <span class="result-sub">VL ≥ ${de((s.tVL+2), 0)} °C nötig</span>
                         </div>`;
                 } else {
                     mischerHtml = `
@@ -3022,46 +3385,46 @@
 
                 const flowDisplay = (!isNaN(flowScen) && flowScen > 0) ? flowScen : calibration.avgFlow;
                 const flowNote = (Math.abs(flowDisplay - calibration.avgFlow) > 5)
-                    ? `<strong style="color: var(--violet)">${flowDisplay.toFixed(0)} l/h</strong> <span style="opacity:0.7">(gemessen: ${calibration.avgFlow.toFixed(0)} l/h)</span>`
-                    : `<strong>${flowDisplay.toFixed(0)} l/h</strong>`;
+                    ? `<strong style="color: var(--violet)">${de(flowDisplay, 0)} l/h</strong> <span style="opacity:0.7">(gemessen: ${de(calibration.avgFlow, 0)} l/h)</span>`
+                    : `<strong>${de(flowDisplay, 0)} l/h</strong>`;
 
                 html += `
                     <div class="summary-box scenario-result">
-                        <h4>Szenario · ${tInnen.toFixed(1)} °C innen bei ${tAussen.toFixed(1)} °C außen</h4>
+                        <h4>Szenario · ${de(tInnen, 1)} °C innen bei ${de(tAussen, 1)} °C außen</h4>
                         <p class="summary-intro">
-                            Basierend auf deinem UA-Wert <strong>${calibration.avgUA.toFixed(0)} W/K</strong>,
-                            Estrich-K <strong>${calibration.avgKEstrich.toFixed(0)} W/K</strong>,
+                            Basierend auf deinem UA-Wert <strong>${de(calibration.avgUA, 0)} W/K</strong>,
+                            Estrich-K <strong>${de(calibration.avgKEstrich, 0)} W/K</strong>,
                             Durchfluss ${flowNote}${
                                 Math.abs(opts.fTotal - 1.0) > 0.001
-                                ? ` · Korrektur <strong style="color: var(--violet)">${opts.fTotal.toFixed(2)}×</strong> aus Profilen`
+                                ? ` · Korrektur <strong style="color: var(--violet)">${de(opts.fTotal, 2)}×</strong> aus Profilen`
                                 : ''
                             }.
                         </p>
                         <div class="result-grid">
                             <div class="result-item highlight">
                                 <span class="result-label">Vorlauf FBH</span>
-                                <span class="result-value val-ember">${s.tVL.toFixed(1)}<span class="unit">°C</span></span>
+                                <span class="result-value val-ember">${de(s.tVL, 1)}<span class="unit">°C</span></span>
                                 <span class="result-sub">empfohlen</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">Rücklauf FBH</span>
-                                <span class="result-value val-teal">${s.tRL.toFixed(1)}<span class="unit">°C</span></span>
-                                <span class="result-sub">ΔT ${s.dT_wasser.toFixed(1)} K</span>
+                                <span class="result-value val-teal">${de(s.tRL, 1)}<span class="unit">°C</span></span>
+                                <span class="result-sub">ΔT ${de(s.dT_wasser, 1)} K</span>
                             </div>
                             ${mischerHtml}
                             <div class="result-item">
                                 <span class="result-label">Heizleistung</span>
-                                <span class="result-value val-ember">${s.Q_kW.toFixed(2)}<span class="unit">kW</span></span>
+                                <span class="result-value val-ember">${de(s.Q_kW, 2)}<span class="unit">kW</span></span>
                                 <span class="result-sub">benötigt</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">Stunden-Kosten</span>
-                                <span class="result-value val-forest">${s.hourCost.toFixed(3)}<span class="unit">€/h</span></span>
-                                <span class="result-sub">bei η ${(opts.efficiency*100).toFixed(0)} %</span>
+                                <span class="result-value val-forest">${de(s.hourCost, 3)}<span class="unit">€/h</span></span>
+                                <span class="result-sub">bei η ${de((opts.efficiency*100), 0)} %</span>
                             </div>
                             <div class="result-item">
                                 <span class="result-label">Tageskosten</span>
-                                <span class="result-value val-forest">${s.dayCost.toFixed(2)}<span class="unit">€</span></span>
+                                <span class="result-value val-forest">${de(s.dayCost, 2)}<span class="unit">€</span></span>
                                 <span class="result-sub">24 h · inkl. Grundpreis</span>
                             </div>
                         </div>
@@ -3082,25 +3445,25 @@
                 }
                 const stufeCell = (r.stufeSoll !== null)
                     ? (r.mischerStatus === 'limit' || r.mischerStatus === 'maxopen'
-                        ? `<span style="color: var(--rose);">${r.stufeSoll.toFixed(1)} ⚠</span>`
-                        : r.stufeSoll.toFixed(1))
+                        ? `<span style="color: var(--rose);">${de(r.stufeSoll, 1)} ⚠</span>`
+                        : de(r.stufeSoll, 1))
                     : (r.mischerStatus === 'too_low'
                         ? '<span style="color: var(--rose);">Kessel ↑</span>'
                         : '—');
                 return `<tr>
                     <td class="outT">${t} °C</td>
-                    <td><strong>${r.Q_kW.toFixed(2)}</strong> kW</td>
-                    <td><strong>${r.tVL.toFixed(1)}</strong> °C</td>
-                    <td>${r.tRL.toFixed(1)} °C</td>
-                    <td>${r.dT_wasser.toFixed(1)} K</td>
-                    <td>${flowForCurve.toFixed(0)} l/h</td>
+                    <td><strong>${de(r.Q_kW, 2)}</strong> kW</td>
+                    <td><strong>${de(r.tVL, 1)}</strong> °C</td>
+                    <td>${de(r.tRL, 1)} °C</td>
+                    <td>${de(r.dT_wasser, 1)} K</td>
+                    <td>${de(flowForCurve, 0)} l/h</td>
                     <td><strong>${stufeCell}</strong></td>
-                    <td><strong>${r.dayCost.toFixed(2)}</strong> €</td>
+                    <td><strong>${de(r.dayCost, 2)}</strong> €</td>
                 </tr>`;
             }).join('');
 
             html += `
-                <div class="section-divider"><span>Heizkurve für ${tInnen.toFixed(1)} °C Innen · ${flowForCurve.toFixed(0)} l/h</span></div>
+                <div class="section-divider"><span>Heizkurve für ${de(tInnen, 1)} °C Innen · ${de(flowForCurve, 0)} l/h</span></div>
                 <div class="table-wrap">
                     <div class="table-scroll">
                         <table class="curve-table">
@@ -3121,8 +3484,8 @@
                     </div>
                 </div>
                 <p style="font-size: 12.5px; color: var(--ink-500); margin-top: 12px; line-height: 1.6;">
-                    Die <strong>Mischer-Stufe</strong> setzt voraus, dass du oben einen Kessel-Vorlauf eingegeben hast. Sie wird über das Mischverhältnis berechnet und auf deine 10-stufige Skala umgerechnet, kalibriert über deine aktuelle Stufe ${(!isNaN(stufeAkt)) ? stufeAkt.toFixed(1) : '—'}.
-                    Der <strong>Durchfluss</strong> bestimmt die Spreizung ΔT-W: mehr Durchfluss → kleinere Spreizung → niedrigere Vorlauftemperatur möglich (gut für Brennwert-Wirkungsgrad). Aktuell verwendet: ${flowForCurve.toFixed(0)} l/h${Math.abs(flowForCurve - calibration.avgFlow) > 5 ? ` (vom Messwert ${calibration.avgFlow.toFixed(0)} l/h abweichend)` : ''}.
+                    Die <strong>Mischer-Stufe</strong> setzt voraus, dass du oben einen Kessel-Vorlauf eingegeben hast. Sie wird über das Mischverhältnis berechnet und auf deine 10-stufige Skala umgerechnet, kalibriert über deine aktuelle Stufe ${(!isNaN(stufeAkt)) ? de(stufeAkt, 1) : '—'}.
+                    Der <strong>Durchfluss</strong> bestimmt die Spreizung ΔT-W: mehr Durchfluss → kleinere Spreizung → niedrigere Vorlauftemperatur möglich (gut für Brennwert-Wirkungsgrad). Aktuell verwendet: ${de(flowForCurve, 0)} l/h${Math.abs(flowForCurve - calibration.avgFlow) > 5 ? ` (vom Messwert ${de(calibration.avgFlow, 0)} l/h abweichend)` : ''}.
                     Ein <strong style="color: var(--rose);">⚠</strong> bedeutet, der Mischer ist am Limit; <strong style="color: var(--rose);">„Kessel ↑"</strong> heißt: der eingestellte Kessel-Vorlauf ist zu niedrig für diese Außentemperatur — du müsstest am Kessel selbst höher fahren.
                 </p>`;
 
@@ -3166,11 +3529,14 @@
                 if (csvFiles[key]) {
                     const name = csvFiles[key].name;
                     const short = name.length > 32 ? name.substring(0, 30) + '…' : name;
-                    btn.classList.add('ok');
-                    status.textContent = '✓ ' + short;
-                    status.className = 'csv-picker-status ok';
+                    // Gleiche Datei schon bei einem anderen Sensor gewählt?
+                    const twin = keys.find(k => k !== key && csvFiles[k] && csvFiles[k].name === name && csvFiles[k].size === csvFiles[key].size);
+                    btn.classList.toggle('ok', !twin);
+                    btn.classList.toggle('dup', !!twin);
+                    status.textContent = twin ? `⚠ ${short} — gleiche Datei wie bei „${CSV_SENSOR_LABELS[twin].split(' · ')[0]}“` : '✓ ' + short;
+                    status.className = 'csv-picker-status ' + (twin ? 'dup' : 'ok');
                 } else {
-                    btn.classList.remove('ok');
+                    btn.classList.remove('ok', 'dup');
                     status.textContent = '—';
                     status.className = 'csv-picker-status';
                 }
@@ -3197,15 +3563,17 @@
         // null = fehlend ('--'), undefined = Zeitstempel nicht vorhanden
         function parseCSVData(text) {
             const result = new Map();
+            result.skipped = 0;
             const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim().split('\n');
             for (let i = 1; i < lines.length; i++) {
                 const parts = lines[i].split(',');
                 // eWeLink-Export: genau 3 Spalten (Datum, Uhrzeit, Temperatur). Kaputte Zeilen am
                 // Dateiende (z. B. "22.624.1" oder "25.6:00,20.1") werden übersprungen.
-                if (parts.length !== 3) continue;
+                if (!lines[i].trim()) continue;
+                if (parts.length !== 3) { result.skipped++; continue; }
                 const dateStr = parts[0].trim();
                 const timeStr = parts[1].trim();
-                if (!/^\d{4}\.\d{2}\.\d{2}$/.test(dateStr) || !/^\d{1,2}:\d{2}$/.test(timeStr)) continue;
+                if (!/^\d{4}\.\d{2}\.\d{2}$/.test(dateStr) || !/^\d{1,2}:\d{2}$/.test(timeStr)) { result.skipped++; continue; }
                 // Temperatur-String bereinigen (Em-Dash, Strich usw.)
                 const tempStr = parts[2].trim()
                     .replace(/[\u2013\u2014\u2015]/g, '--')  // verschiedene Striche → '--'
@@ -3215,6 +3583,8 @@
                     result.set(key, null);    // Lücke
                 } else if (/^-?\d+(\.\d+)?$/.test(tempStr)) {
                     result.set(key, parseFloat(tempStr));
+                } else {
+                    result.skipped++;
                 }
             }
             return result;
@@ -3326,6 +3696,151 @@
             return selected;
         }
 
+        // Logik-Prüfung der vier Dateien. Physik bei Kälte und laufender Heizung: Außen < Raum < Rücklauf < Vorlauf.
+        // Rückgabe: { wrong: [keys], suggest: {ziel: quelle}, why } wenn die Zuordnung nicht passt, sonst { ok: true }
+        function checkAssignment(points) {
+            const keys = ['outT', 'inT', 'rl', 'vl'];
+            const ok = { ok: true };
+            if (points.length < 12) return ok;
+            const byDay = new Map();
+            points.forEach(p => { const d = p.key.split('|')[0]; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(p); });
+            const median = a => { const q = a.slice().sort((x, y) => x - y); return q[q.length >> 1]; };
+            const fullDays = [...byDay.values()].filter(d => d.length >= 12);
+            if (!fullDays.length) return ok;
+            // Der Außenfühler hat mit Abstand die größten Tagesschwankungen
+            const swing = {};
+            keys.forEach(k => { swing[k] = median(fullDays.map(d => Math.max(...d.map(p => p[k])) - Math.min(...d.map(p => p[k])))); });
+            const mean = (a, k) => a.reduce((x, p) => x + p[k], 0) / a.length;
+            const bySwing = keys.slice().sort((a, b) => swing[b] - swing[a]);
+            let outer = bySwing[0];
+            // Bei Kälte ist „außen“ zusätzlich der kälteste Fühler (ruhige Wintertage schwanken wenig)
+            const byMean = keys.slice().sort((a, b) => mean(points, a) - mean(points, b));
+            if (mean(points, byMean[0]) < mean(points, byMean[1]) - 4) outer = byMean[0];
+            const why = [];
+            let order = null;
+            const cold = points.filter(p => p[outer] < 12);
+            if (cold.length >= 12) {
+                const rest = keys.filter(k => k !== outer).sort((a, b) => mean(cold, a) - mean(cold, b));
+                // Reihenfolge ist nur eindeutig, wenn die Heizung läuft (oberste zwei mind. 1 K auseinander)
+                if (mean(cold, rest[2]) - mean(cold, rest[1]) >= 1 && mean(cold, rest[1]) - mean(cold, rest[0]) >= 0.5) order = [outer, ...rest];
+            }
+            if (!order) {
+                // Zu warm oder Heizung aus: nur die eindeutigen Fälle prüfen
+                order = keys.slice();
+                if (outer !== 'outT' && swing[outer] > 2 * swing.outT && swing[outer] > 3) {
+                    const k = order.indexOf(outer); order[0] = outer; order[k] = 'outT';
+                } else if (points.filter(p => p.rl > p.vl + 0.05).length > points.length * 0.7) {
+                    order[2] = 'vl'; order[3] = 'rl';
+                }
+            }
+            const suggest = {};
+            keys.forEach((ziel, k) => { suggest[ziel] = order[k]; });
+            const wrong = keys.filter(k => suggest[k] !== k);
+            if (!wrong.length) return ok;
+            const n = (f) => Math.round(points.filter(f).length / points.length * 100);
+            const coldNow = points.filter(p => p.outT < 15);
+            if (points.filter(p => p.rl > p.vl + 0.05).length > points.length * 0.05) why.push(`Rücklauf wärmer als Vorlauf in ${n(p => p.rl > p.vl + 0.05)} % der Stunden`);
+            if (coldNow.filter(p => p.inT < p.outT).length > coldNow.length * 0.05) why.push('Wohnung bei Kälte kälter als draußen');
+            if (outer !== 'outT') why.push('die Datei bei „Draußen“ schwankt nicht wie eine Außentemperatur');
+            if (coldNow.length && mean(coldNow, 'rl') < mean(coldNow, 'inT') - 0.5) why.push('Rücklauf im Schnitt kälter als der Raum, obwohl geheizt wird');
+            if (coldNow.length && mean(coldNow, 'vl') < mean(coldNow, 'inT') - 0.5) why.push('Vorlauf im Schnitt kälter als der Raum, obwohl geheizt wird');
+            if (!why.length) why.push('die Temperaturen passen nicht zur Reihenfolge Außen < Raum < Rücklauf < Vorlauf');
+            return { wrong, suggest, why };
+        }
+
+        // Dateien nach Vorschlag umhängen und gleich übernehmen
+        function applyAssignment(suggest) {
+            const old = { ...csvFiles };
+            Object.keys(suggest).forEach(ziel => { csvFiles[ziel] = old[suggest[ziel]]; });
+            updatePickerStatus();
+            importCSVData();
+        }
+
+        function showAssignmentError(log, chk) {
+            const label = k => CSV_SENSOR_LABELS[k].split(' · ')[0];
+            log.className = 'csv-log err';
+            log.textContent = `✗ Nicht übernommen: Die Dateien sind wahrscheinlich vertauscht (${chk.why.join('; ')}).`;
+            const box = document.createElement('span');
+            box.className = 'assign';
+            box.append('Vorschlag:');
+            ['outT', 'vl', 'rl', 'inT'].forEach(k => {
+                const line = document.createElement('span');
+                line.style.display = 'block';
+                const changed = chk.suggest[k] !== k;
+                const name = document.createElement(changed ? 'b' : 'span');
+                name.textContent = csvFiles[chk.suggest[k]].name + (changed ? '  ← geändert' : '');
+                line.append(label(k) + ': ', name);
+                box.appendChild(line);
+            });
+            const act = document.createElement('span');
+            act.className = 'csv-log-actions';
+            const b1 = document.createElement('button');
+            b1.className = 'btn-csv-import'; b1.id = 'btnAssignFix'; b1.textContent = 'So zuordnen und übernehmen';
+            b1.onclick = () => applyAssignment(chk.suggest);
+            const b2 = document.createElement('button');
+            b2.className = 'btn-csv-clear'; b2.id = 'btnAssignForce'; b2.textContent = 'Trotzdem unverändert übernehmen';
+            b2.onclick = () => importCSVData(true);
+            act.append(b1, b2);
+            log.append(box, act);
+        }
+
+        // Einzelne unmögliche Messwerte aussortieren; Rückgabe: bereinigte Punkte + Hinweise
+        function cleanPoints(points) {
+            const notes = [];
+            const range = { outT: [-35, 48], inT: [-10, 45], vl: [0, 90], rl: [0, 90] };
+            const nameOf = k => CSV_SENSOR_LABELS[k].split(' · ')[0];
+            const drop = new Set();
+            let nRange = 0, nBack = 0;
+            const spikes = [];
+            points.forEach((p, i) => {
+                if (Object.keys(range).some(k => p[k] < range[k][0] || p[k] > range[k][1])) { drop.add(i); nRange++; return; }
+                if (p.rl > p.vl + 0.3) { drop.add(i); nBack++; return; }
+                // Ausreißer: eine einzelne Stunde springt > 4 K, davor und danach ist wieder alles normal
+                const a = points[i - 1], b = points[i + 1];
+                if (!a || !b) return;
+                for (const k of ['inT', 'vl', 'rl']) {
+                    const da = p[k] - a[k], db = p[k] - b[k];
+                    if (Math.abs(da) > 4 && Math.abs(db) > 4 && da * db > 0) {
+                        drop.add(i);
+                        const [d, t] = p.key.split('|');
+                        spikes.push(`${nameOf(k)} ${de(p[k], 1)} °C am ${shortDay(d)} ${t} Uhr`);
+                        break;
+                    }
+                }
+            });
+            if (nRange) notes.push(`${nRange} Stunde${nRange === 1 ? '' : 'n'} mit unmöglichen Werten ausgelassen`);
+            if (nBack)  notes.push(`${nBack} Stunde${nBack === 1 ? '' : 'n'} mit Rücklauf über Vorlauf ausgelassen`);
+            if (spikes.length) notes.push(`Ausreißer ausgelassen: ${spikes.slice(0, 3).join(', ')}${spikes.length > 3 ? ` und ${spikes.length - 3} weitere` : ''}`);
+            const clean = points.filter((_, i) => !drop.has(i));
+            const cold = clean.filter(p => p.outT < 15), inv = cold.filter(p => p.inT < p.outT).length;
+            if (inv) notes.push(`in ${inv} kühlen Stunden war die Wohnung kälter als draußen — Fühler prüfen`);
+            return { clean, notes };
+        }
+
+        // Hinweise zu den Dateien selbst: ungleiche Zeiträume, stehender Außenfühler, kaputte Zeilen
+        function fileNotes(maps) {
+            const notes = [];
+            const nameOf = k => CSV_SENSOR_LABELS[k].split(' · ')[0];
+            const ends = {};
+            Object.keys(maps).forEach(k => {
+                const days = [...maps[k].entries()].filter(e => e[1] !== null).map(e => e[0].split('|')[0]).sort();
+                ends[k] = [days[0], days[days.length - 1]];
+            });
+            const ks = Object.keys(ends);
+            const firsts = ks.map(k => ends[k][0]).sort(), lasts = ks.map(k => ends[k][1]).sort();
+            if (firsts[0] !== firsts[3] || lasts[0] !== lasts[3]) {
+                const late = ks.filter(k => ends[k][0] !== firsts[0]).map(k => `${nameOf(k)} beginnt erst am ${fmtDay(ends[k][0])}`);
+                const early = ks.filter(k => ends[k][1] !== lasts[3]).map(k => `${nameOf(k)} endet schon am ${fmtDay(ends[k][1])}`);
+                notes.push(`Die Dateien decken nicht denselben Zeitraum ab: ${late.concat(early).join(', ')}`);
+            }
+            let run = 1, maxRun = 1, prev = null;
+            for (const v of maps.outT.values()) { if (v === null) continue; run = v === prev ? run + 1 : 1; prev = v; if (run > maxRun) maxRun = run; }
+            if (maxRun >= 24) notes.push(`der Außenfühler meldet ${maxRun} Stunden lang denselben Wert — Batterie oder Funk prüfen`);
+            const sk = ks.reduce((a, k) => a + maps[k].skipped, 0);
+            if (sk) notes.push(`${sk} unlesbare Zeile${sk === 1 ? '' : 'n'} in den Dateien übersprungen`);
+            return notes;
+        }
+
         function updateCsvModeUI() {
             const mode = (document.getElementById('csvMode') || {}).value || 'auto';
             const off = (id, flag) => {
@@ -3346,7 +3861,7 @@
             }
         }
 
-        async function importCSVData() {
+        async function importCSVData(force) {
             const log = document.getElementById('csvLog');
             const btn = document.getElementById('csvImportBtn');
             log.className = 'csv-log';
@@ -3365,15 +3880,30 @@
 
             try {
                 // Alle 4 Dateien einlesen und parsen
-                const maps = {};
+                const maps = {}, texts = {};
                 for (const key of ['outT', 'vl', 'rl', 'inT']) {
-                    const text = await csvFiles[key].text();
-                    maps[key] = parseCSVData(text);
+                    texts[key] = await csvFiles[key].text();
+                    // Gleicher Inhalt bei zwei Sensoren = falsche Datei gewählt (auch bei anderem Dateinamen)
+                    const twin = Object.keys(texts).find(k => k !== key && texts[k] === texts[key]);
+                    if (twin) {
+                        log.className = 'csv-log err';
+                        log.textContent = `✗ Nicht übernommen: Bei „${CSV_SENSOR_LABELS[twin]}“ und „${CSV_SENSOR_LABELS[key]}“ steckt dieselbe Datei. Bitte bei einem der beiden die richtige Datei wählen und erneut übernehmen.`;
+                        if (btn) btn.disabled = false;
+                        return;
+                    }
+                    maps[key] = parseCSVData(texts[key]);
                 }
 
                 // Gemeinsame Zeitstempel finden, bei denen alle 4 Sensoren gültige Werte haben
                 let totalStamps = 0, validCount = 0;
-                const validPoints = [];
+                let validPoints = [];
+                const empty = Object.keys(maps).filter(k => maps[k].size === 0);
+                if (empty.length) {
+                    log.className = 'csv-log err';
+                    log.textContent = `✗ Nicht übernommen: In der Datei bei „${empty.map(k => CSV_SENSOR_LABELS[k]).join('“ und „')}“ stehen keine lesbaren Messwerte. Erwartet wird der eWeLink-Export mit Datum, Uhrzeit und Temperatur.`;
+                    if (btn) btn.disabled = false;
+                    return;
+                }
 
                 for (const [key, outT] of maps.outT.entries()) {
                     totalStamps++;
@@ -3394,6 +3924,19 @@
                     if (btn) btn.disabled = false;
                     return;
                 }
+
+                // Logik-Prüfung: Sind die Dateien richtig zugeordnet?
+                if (force !== true) {
+                    const chk = checkAssignment(validPoints);
+                    if (!chk.ok) {
+                        showAssignmentError(log, chk);
+                        if (btn) btn.disabled = false;
+                        return;
+                    }
+                }
+                const cleaned = cleanPoints(validPoints);
+                if (cleaned.clean.length) validPoints = cleaned.clean;
+                const checkNotes = fileNotes(maps).concat(cleaned.notes);
 
                 // Messwert-Basis: Tagesmittel (empfohlen ab 5 vollständigen Tagen) oder Einzelstunden
                 const dailyAll   = aggregateDaily(validPoints);
@@ -3437,6 +3980,13 @@
                 const N = selected.length;
                 lastImportMeta = { daily: useDaily, minDT: useDaily ? 0 : (minDT > 0 ? minDT : 0) };
 
+                // Alle vollständigen Tage für Verlauf und Feuchteschutz merken (unabhängig von der Punkt-Auswahl)
+                const roomMin = new Map();
+                validPoints.forEach(p => { const d = p.key.split('|')[0]; if (!roomMin.has(d) || p.inT < roomMin.get(d)) roomMin.set(d, p.inT); });
+                const r2 = x => Math.round(x * 100) / 100;
+                importSeries = dailyAll.map(q => ({ d: q.day, o: r2(q.outT), v: r2(q.vl), r: r2(q.rl), i: r2(q.inT), im: roomMin.get(q.day) }));
+                rowLabels = selected.map(p => { const [d, t] = p.key.split('|'); return shortDay(d) + (useDaily ? '' : ' ' + t); });
+
                 // Tabelle auf N Zeilen erweitern
                 numRows = Math.max(8, N);
                 try { localStorage.setItem('waermeverlust_numrows', numRows); } catch(e) {}
@@ -3444,7 +3994,7 @@
 
                 // Vorbelegung lesen
                 const presetStufe = document.getElementById('csvPresetStufe')?.value || '1';
-                const presetFlow  = document.getElementById('csvPresetFlow')?.value  || '120';
+                const presetFlow  = document.getElementById('csvPresetFlow')?.value  || '180';
 
                 // Werte eintragen — outT, inT, vl, rl aus CSV; flow + stufe aus Vorbelegung
                 selected.forEach((p, idx) => {
@@ -3465,7 +4015,7 @@
 
                 // Speichern & Auto-Save-Listener neu anhängen
                 saveAll();
-                attachAutoSave();
+                saveImportInfo();
 
                 const tMin = selected[0].outT.toFixed(1).replace('.', ',');
                 const tMax = selected[N-1].outT.toFixed(1).replace('.', ',');
@@ -3478,7 +4028,15 @@
                 if (useDaily && N < 8) hint = ' · Hinweis: wenige Tage — für eine belastbare Gerade lieber mehr Tage laden.';
                 if (useDaily && N >= 8 && filtered.length > N) hint = ` · Tipp: Mit „Alle“ (${filtered.length} Tage) wird die Gerade am genauesten.`;
                 log.className = 'csv-log ok';
+                // Erfolgsmeldung, danach die Hinweise der Prüfung
                 log.textContent = `✓ ${unitTxt} importiert · Zeitraum ${spanTxt} · Filter: ${filterNote}${perDayTxt} · ${validCount} gültige Stunden · Außen ${tMin}…${tMax} °C · Vorbelegung: Mischer ${presetStufe}, Durchfluss ${presetFlow} l/h · Kessel-VL/RL bitte manuell eintragen.${hint}`;
+                const chkLine = document.createElement('span');
+                chkLine.className = checkNotes.length ? 'csv-warn' : '';
+                chkLine.style.display = 'block';
+                chkLine.textContent = force === true
+                    ? '⚠ Zuordnung der Dateien auf deinen Wunsch nicht geprüft.'
+                    : '✓ Zuordnung geprüft: Außen, Raum, Rücklauf und Vorlauf passen zusammen.' + (checkNotes.length ? ' Hinweise: ' + checkNotes.join(' · ') + '.' : '');
+                log.appendChild(chkLine);
 
             } catch (err) {
                 log.className = 'csv-log err';
@@ -3493,14 +4051,27 @@
             // numRows aus vorherigem CSV-Import wiederherstellen
             try {
                 const saved = parseInt(localStorage.getItem('waermeverlust_numrows') || '8', 10);
-                if (saved > 8 && saved <= 200) numRows = saved;
+                if (saved > 8 && saved <= 10000) numRows = saved;
             } catch(e) {}
+            loadImportInfo();
             buildTable();
+            // Vorbelegung bei jedem Start gleich: Mischer 1, 180 l/h
+            document.getElementById('csvPresetStufe').value = '1';
+            document.getElementById('csvPresetFlow').value = '180';
             updateCsvModeUI();
             fillSelect('region',      REGIONS,              DEFAULT_REGION);
             fillSelect('ventilation', VENTILATION_PROFILES, DEFAULT_VENTILATION);
             fillSelect('solar',       SOLAR_PROFILES,       DEFAULT_SOLAR);
             loadAll();
+            // Einmalig: alte Szenario-Vorgaben (50 °C, Stufe 2,5) auf die echte Anlage umstellen
+            try {
+                if (localStorage.getItem(DEFVER_KEY) !== '2') {
+                    document.getElementById('scen_kvl').value = '35';
+                    document.getElementById('scen_stufe').value = '1';
+                    localStorage.setItem(DEFVER_KEY, '2');
+                }
+            } catch(e) {}
+            updateNutzungUI();
             try {
                 const fe = localStorage.getItem('waermeverlust_flowest');
                 if (fe !== null) flowEstimatedFlag = (fe === '1');
